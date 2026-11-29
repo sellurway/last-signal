@@ -4,6 +4,7 @@ compatibility_date = "2026-11-29"
 
 [vars]
 BETTER_AUTH_URL = "https://fedemic-cloud-api.sellurway.workers.dev"
+FRONTEND_URL = "https://borro-two.vercel.app"
 
 [[d1_databases]]
 binding = "DB"
