@@ -1,28 +1,28 @@
-# FEDEMIC AI
+# BORROW
 
-A responsive AI creative workspace built with React, Vite and Vercel serverless API routes.
+Mobile-first South African peer-to-peer borrowing marketplace.
 
-## Creative studios
-- **AI chat and writer** — NVIDIA NIM chat completions.
-- **Image generation** — NVIDIA FLUX.1 Schnell.
-- **Image editing** — NVIDIA FLUX.1 Kontext.
-- **Website generator** — creates standalone responsive HTML websites.
-- **Text to voice** — NVIDIA Magpie speech synthesis.
-- **Music Studio** — lyrics and spoken vocal takes, with an optional collapsible browser-based beat sequencer.
+## Current build status
+This commit replaces the Fedemic AI front end with the BORROW marketplace interface. The current interface is a **local demo**, not a production marketplace: demo listings and requests are stored in the current browser only. No real accounts, payments, security deposits, identity checks, email/SMS reminders, or refunds are processed.
 
-## NVIDIA environment variables
+## Product rules
+- Lenders: one-time $5 lifetime membership (payment provider required before collection).
+- Borrowers: free membership.
+- Every approved borrowing requires a security deposit (payment provider and compliant deposit handling required).
+- Borrower residential address is private, never shown on public profiles/listings, and must only be handled by a secure server with strict access controls. This demo does not persist or transmit home addresses.
 
-Set the existing NVIDIA API key in Vercel as `Nvidiakey`. The server also recognises `navidiakey`, `FEDEMIC`, and `fedemic`. Keep all secrets server-side; never place them in frontend code.
-
-Open **Settings → Test NVIDIA connection** to check whether the deployed Vercel function can read the key and whether NVIDIA accepts it. The check reports the environment-variable name and API status without revealing the secret.
-
-## Run locally
-
-```bash
+## Run
+```sh
 npm install
 npm run dev
+npm run build
 ```
 
-## Deploy
+## Production blockers
+1. Connect a secure backend/database (Cloudflare D1 or equivalent) with authentication and server-side authorization.
+2. Add private address encryption/access controls; do not store addresses in browser storage or public listing data.
+3. Integrate a supported payment provider and legally appropriate deposit authorization, holding, release, refunds and disputes.
+4. Add identity/phone verification, notifications, moderation, audit logs, abuse reporting and tested return/dispute workflows.
+5. Configure production domain, backups, monitoring, privacy notice, terms and POPIA-aligned processes.
 
-Import this repository into Vercel and use the Vite framework preset. The `api/` directory contains the serverless API routes.
+Never represent demo actions as real payments, verified identities, or production-ready transactions.
