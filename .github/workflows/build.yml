@@ -1,4 +1,4 @@
-name: Build Fedemic AI
+name: Build BORROW
 
 on:
   push:
