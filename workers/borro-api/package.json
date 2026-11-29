@@ -1,0 +1,22 @@
+{
+  "name": "borro-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.3",
+    "better-auth": "1.7.3",
+    "drizzle-orm": "0.45.0",
+    "hono": "4.13.5"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20261120.0",
+    "drizzle-kit": "0.31.8",
+    "typescript": "^5.7.2",
+    "wrangler": "4.127.1"
+  }
+}

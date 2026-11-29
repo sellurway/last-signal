@@ -1,0 +1,12 @@
+name = "fedemic-cloud-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-29"
+
+[vars]
+BETTER_AUTH_URL = "https://fedemic-cloud-api.sellurway.workers.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fedemic-cloud"
+database_id = "a7906031-378d-4046-b7ce-9880eedf5317"
+migrations_dir = "migrations"
