@@ -70,8 +70,11 @@ app.get("/api/listings", async (c) => {
 });
 
 app.post("/api/listings", async (c) => {
+  const auth = makeAuth(c.env);
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: "Authentication required" }, 401);
   const body = await c.req.json<any>();
-  if (!body.title || !body.lender_id) return c.json({ error: "title and lender_id are required" }, 400);
+  if (!body.title || !body.daily_price || Number(body.daily_price) <= 0) return c.json({ error: "title and valid daily_price are required" }, 400);
   const id = crypto.randomUUID();
   // The existing D1 table has a legacy NOT NULL deposit column. Store zero only
   // for schema compatibility; deposits are not part of BORRO's product.
@@ -81,21 +84,27 @@ app.post("/api/listings", async (c) => {
     VALUES (?,?,?,?,?,0,?,?,?)
   `).bind(
     id, body.title, body.description || "", body.category || "Other",
-    Number(body.daily_price || 0), body.location || "", body.image_url || "", body.lender_id
+    Number(body.daily_price || 0), body.location || "", body.image_url || "", session.user.id
   ).run();
   return c.json({ success: true, id }, 201);
 });
 
 app.get("/api/requests", async (c) => {
+  const auth = makeAuth(c.env);
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: "Authentication required" }, 401);
   const result = await c.env.DB.prepare(
-    "SELECT id,listing_id,borrower_id,start_date,end_date,message,status,created_at FROM borrow_requests ORDER BY created_at DESC"
-  ).all();
+    "SELECT id,listing_id,borrower_id,start_date,end_date,message,status,created_at FROM borrow_requests WHERE borrower_id = ? ORDER BY created_at DESC"
+  ).bind(session.user.id).all();
   return c.json({ success: true, requests: result.results });
 });
 
 app.post("/api/requests", async (c) => {
+  const auth = makeAuth(c.env);
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: "Authentication required" }, 401);
   const body = await c.req.json<any>();
-  if (!body.listing_id || !body.borrower_id || !body.start_date || !body.end_date) {
+  if (!body.listing_id || !body.start_date || !body.end_date) {
     return c.json({ error: "Missing required fields" }, 400);
   }
   if (body.start_date >= body.end_date) return c.json({ error: "Invalid borrowing dates" }, 400);
@@ -107,7 +116,7 @@ app.post("/api/requests", async (c) => {
   await c.env.DB.prepare(`
     INSERT INTO borrow_requests (id,listing_id,borrower_id,start_date,end_date,message)
     VALUES (?,?,?,?,?,?)
-  `).bind(id, body.listing_id, body.borrower_id, body.start_date, body.end_date, body.message || "").run();
+  `).bind(id, body.listing_id, session.user.id, body.start_date, body.end_date, body.message || "").run();
   return c.json({ success: true, request_id: id, status: "pending" }, 201);
 });
 
