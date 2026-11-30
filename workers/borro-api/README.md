@@ -22,3 +22,9 @@ npm run deploy
 ```
 
 Do not deploy until the migration has been reviewed and the exact BORRO frontend origin is configured. This package is preparation, not proof that authentication or payments are live.
+## Free image hosting (Cloudinary)
+- Create a Cloudinary account and create an **unsigned upload preset** for image uploads.
+- Restrict preset to JPEG, PNG and WebP and set a size limit of 3 MB if available.
+- Set Worker variables: `CLOUDINARY_CLOUD_NAME` and `CLOUDINARY_UPLOAD_PRESET` (preset name).
+- No R2 binding is required. The API proxies uploads so the marketplace doesn't expose the upload configuration in frontend code.
+- Uploads are public product/listing images; don't upload sensitive/private photos.

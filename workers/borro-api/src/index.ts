@@ -10,7 +10,8 @@ interface Env {
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
   FRONTEND_URL?: string;
-  LISTING_IMAGES: R2Bucket;
+  CLOUDINARY_CLOUD_NAME: string;
+  CLOUDINARY_UPLOAD_PRESET: string;
 }
 
 const app = new Hono<{ Bindings: Env }>();
@@ -57,6 +58,9 @@ app.post("/api/uploads/listing-image", async (c) => {
   const auth = makeAuth(c.env);
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!session) return c.json({ error: "Authentication required" }, 401);
+  if (!c.env.CLOUDINARY_CLOUD_NAME || !c.env.CLOUDINARY_UPLOAD_PRESET) {
+    return c.json({ error: "Image hosting is not configured yet. Cloudinary settings are required." }, 503);
+  }
   const body = await c.req.json<{data?:string;contentType?:string}>();
   const data = String(body.data || "");
   const contentType = String(body.contentType || "");
@@ -64,27 +68,18 @@ app.post("/api/uploads/listing-image", async (c) => {
   const encoded = data.replace(/^data:[^;]+;base64,/, "");
   if (!encoded || encoded.length > 4_200_000) return c.json({ error: "Image too large. Please use an image under 3 MB." }, 413);
   let bytes: Uint8Array;
-  try {
-    const binary = atob(encoded);
-    bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
-  } catch {
-    return c.json({ error: "Invalid image data" }, 400);
-  }
+  try { bytes = Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0)); }
+  catch { return c.json({ error: "Invalid image data" }, 400); }
   if (bytes.byteLength > 3 * 1024 * 1024) return c.json({ error: "Image too large. Please use an image under 3 MB." }, 413);
-  const key = `listing-images/${session.user.id}/${crypto.randomUUID()}`;
-  await c.env.LISTING_IMAGES.put(key, bytes, { httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" } });
-  return c.json({ success: true, image_url: `${c.env.BETTER_AUTH_URL}/images/${key}` }, 201);
-});
-
-app.get("/images/:key{.+}", async (c) => {
-  const key = c.req.param("key");
-  const object = await c.env.LISTING_IMAGES.get(key);
-  if (!object) return c.json({ error: "Image not found" }, 404);
-  const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set("etag", object.httpEtag);
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
-  return new Response(object.body, { headers });
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type: contentType }), "borro-listing-image");
+  form.append("upload_preset", c.env.CLOUDINARY_UPLOAD_PRESET);
+  form.append("folder", "borro/listings");
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${c.env.CLOUDINARY_CLOUD_NAME}/image/upload`, { method: "POST", body: form });
+  if (!response.ok) return c.json({ error: "Image upload failed. Check Cloudinary upload preset settings." }, 502);
+  const result = await response.json() as {secure_url?:string};
+  if (!result.secure_url) return c.json({ error: "Cloudinary did not return an image URL" }, 502);
+  return c.json({ success: true, image_url: result.secure_url }, 201);
 });
 
 app.get("/api/listings", async (c) => {
