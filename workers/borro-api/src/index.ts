@@ -89,6 +89,44 @@ app.post("/api/listings", async (c) => {
   return c.json({ success: true, id }, 201);
 });
 
+
+// Authenticated owner listing management
+app.get("/api/my-listings", async (c) => {
+  const auth = makeAuth(c.env);
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: "Authentication required" }, 401);
+  const rows = await c.env.DB.prepare(
+    "SELECT id,title,description,category,daily_price,location,image_url,status,created_at FROM borrow_listings WHERE lender_id = ? ORDER BY created_at DESC"
+  ).bind(session.user.id).all();
+  return c.json({ success: true, listings: rows.results });
+});
+
+app.put("/api/listings/:id", async (c) => {
+  const auth = makeAuth(c.env);
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: "Authentication required" }, 401);
+  const body = await c.req.json<any>();
+  const title = String(body.title || "").trim();
+  const price = Number(body.daily_price);
+  if (!title || !Number.isFinite(price) || price <= 0) return c.json({ error: "Title and positive daily price required" }, 400);
+  const result = await c.env.DB.prepare(
+    "UPDATE borrow_listings SET title=?,description=?,category=?,daily_price=?,location=?,image_url=? WHERE id=? AND lender_id=?"
+  ).bind(title, String(body.description || ""), String(body.category || "Other"), price, String(body.location || ""), String(body.image_url || ""), c.req.param("id"), session.user.id).run();
+  if (!result.meta.changes) return c.json({ error: "Listing not found or not yours" }, 404);
+  return c.json({ success: true });
+});
+
+app.delete("/api/listings/:id", async (c) => {
+  const auth = makeAuth(c.env);
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: "Authentication required" }, 401);
+  const result = await c.env.DB.prepare(
+    "DELETE FROM borrow_listings WHERE id=? AND lender_id=?"
+  ).bind(c.req.param("id"), session.user.id).run();
+  if (!result.meta.changes) return c.json({ error: "Listing not found or not yours" }, 404);
+  return c.json({ success: true });
+});
+
 app.get("/api/requests", async (c) => {
   const auth = makeAuth(c.env);
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
