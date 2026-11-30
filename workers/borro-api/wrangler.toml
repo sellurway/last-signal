@@ -1,9 +1,9 @@
-name = "fedemic-cloud-api"
+name = "borro-api-staging"
 main = "src/index.ts"
 compatibility_date = "2026-11-29"
 
 [vars]
-BETTER_AUTH_URL = "https://fedemic-cloud-api.sellurway.workers.dev"
+BETTER_AUTH_URL = "https://borro-api-staging.sellurway.workers.dev"
 FRONTEND_URL = "https://borro-two.vercel.app"
 
 [[d1_databases]]
