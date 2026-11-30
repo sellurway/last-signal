@@ -1,0 +1,27 @@
+name: Deploy BORRO API staging
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/borro-api
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: borro-auth-prep
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Deploy with Wrangler
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d49bd0c11e1ef4c67cf69c1945428272
