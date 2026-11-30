@@ -127,6 +127,21 @@ app.delete("/api/listings/:id", async (c) => {
   return c.json({ success: true });
 });
 
+
+// Lender can pause or reactivate their own listing.
+app.patch("/api/listings/:id/status", async (c) => {
+  const auth = makeAuth(c.env);
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: "Authentication required" }, 401);
+  const body = await c.req.json<{status?:string}>();
+  if (body.status !== "active" && body.status !== "paused") return c.json({ error: "Status must be active or paused" }, 400);
+  const result = await c.env.DB.prepare(
+    "UPDATE borrow_listings SET status=? WHERE id=? AND lender_id=?"
+  ).bind(body.status, c.req.param("id"), session.user.id).run();
+  if (!result.meta.changes) return c.json({ error: "Listing not found or not yours" }, 404);
+  return c.json({ success: true, status: body.status });
+});
+
 app.get("/api/requests", async (c) => {
   const auth = makeAuth(c.env);
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
