@@ -50,7 +50,7 @@ const wallMat=mat(0x303838),floorMat=mat(0x252b29),tileMat=mat(0x414746),darkMat
 const colliders=[];
 function block(x,y,z,w,h,d,m,collide=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);if(collide)colliders.push({x,z,w,d,mesh:o});return o}
 function point(x,y,z,c,intensity,dist){const l=new THREE.PointLight(c,intensity,dist);l.position.set(x,y,z);scene.add(l);return l}
-function room(x,z,w,d){block(x,-.15,z,w,.3,d,floorMat,false);block(x,3.15,z,w,.3,d,wallMat,false);block(x-w/2,1.5,z,.25,3,d,wallMat);block(x+w/2,1.5,z,.25,3,d,wallMat);block(x,1.5,z-d/2,w,3,.25,wallMat);block(x,1.5,z+d/2,w,3,.25,wallMat)}
+function room(x,z,w,d){block(x,-.15,z,w,.3,d,floorMat,false);block(x,3.15,z,w,.3,d,wallMat,false);block(x-w/2,1.5,z,.25,3,d,wallMat);block(x+w/2,1.5,z,.25,3,d,wallMat);const gap=2.35,seg=(w-gap)/2;for(const side of [-1,1]){block(x+side*(gap/2+seg/2),1.5,z-d/2,seg,3,.25,wallMat);block(x+side*(gap/2+seg/2),1.5,z+d/2,seg,3,.25,wallMat)}}
 // Connected hospital layout: ward -> patient wing -> surgery -> basement -> exit
 room(0,8,10,12);room(0,-5,10,14);room(0,-20,12,16);room(0,-37,10,16);room(0,-52,12,14);
 block(0,1.5,1,2.2,3,.25,wallMat);block(0,1.5,-12,2.2,3,.25,wallMat);block(0,1.5,-28,2.2,3,.25,wallMat);block(0,1.5,-45,2.2,3,.25,wallMat);
