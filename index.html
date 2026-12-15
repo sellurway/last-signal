@@ -32,7 +32,7 @@ button{border:1px solid #8e2525;background:#651717;color:#fff;padding:14px 25px;
 #mobileActions button{width:58px;height:58px;padding:0;border-radius:50%;font-size:10px;letter-spacing:0;background:#101817dd;border:1px solid #aab4ad88}
 @media(max-width:700px){#mobile{display:flex}.topline{top:10px;left:12px;font-size:10px}.objective{top:34px;left:12px;font-size:10px;max-width:230px}.status{top:10px;right:12px;font-size:10px}#prompt{bottom:175px}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="overlay"><div class="panel">
@@ -64,7 +64,7 @@ function point(x,y,z,c,intensity,dist){const l=new THREE.PointLight(c,intensity,
 function room(x,z,w,d){block(x,-.15,z,w,.3,d,floorMat,false);block(x,3.15,z,w,.3,d,wallMat,false);block(x-w/2,1.5,z,.25,3,d,wallMat);block(x+w/2,1.5,z,.25,3,d,wallMat);const gap=2.35,seg=(w-gap)/2;for(const side of [-1,1]){block(x+side*(gap/2+seg/2),1.5,z-d/2,seg,3,.25,wallMat);block(x+side*(gap/2+seg/2),1.5,z+d/2,seg,3,.25,wallMat)}}
 // Connected hospital layout: ward -> patient wing -> surgery -> basement -> exit
 room(0,8,10,12);room(0,-5,10,14);room(0,-20,12,16);room(0,-37,10,16);room(0,-52,12,14);
-block(0,1.5,1,2.2,3,.25,wallMat);block(0,1.5,-12,2.2,3,.25,wallMat);block(0,1.5,-28,2.2,3,.25,wallMat);block(0,1.5,-45,2.2,3,.25,wallMat);
+// Keep the center of each doorway open; progression doors below control access.
 for(let z of [8,-5,-20,-37,-52]){for(let x of [-3.8,3.8]){block(x,2.95,z,1.2,.12,1.2,mat(0x68706b));point(x,2.7,z,0x9aaca1,.55,7)}}
 function bed(x,z){block(x,.45,z,2.4,.25,4,mat(0x525b59));block(x, .72,z-1.35,2.2,.25,1.2,cloth);block(x,1.02,z-1.45,.7,.35,.7,skin)}
 
@@ -238,10 +238,10 @@ function unlockDoor(mesh){removeCollider(mesh);showToast('THE LOCK CLICKS OPEN')
 function playTone(freq,dur,type='sine',vol=.04){try{const ctx=audioCtx();const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.value=vol;o.connect(g);g.connect(ctx.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);o.stop(ctx.currentTime+dur)}catch{}}
 let ctx=null;function audioCtx(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();return ctx}
 function scareSound(){try{const c=audioCtx(),n=c.sampleRate*.55,b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,1.5);const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=950;g.gain.value=.22;s.connect(f);f.connect(g);g.connect(c.destination);s.start()}catch{}}
-function begin(){started=true;paused=false;$('overlay').style.display='none';$('hud').style.display='block';renderer.domElement.requestPointerLock?.();if(ctx)ctx.resume();showToast('FIND THE STAFF ID CARD');}
+function begin(){started=true;paused=false;$('overlay').style.display='none';$('hud').style.display='block';if(document.pointerLockElement!==renderer.domElement&&renderer.domElement.requestPointerLock){try{renderer.domElement.requestPointerLock()}catch(err){console.warn('Pointer lock unavailable; click the game to enable mouse look.',err)}}if(ctx)ctx.resume();showToast('FIND THE STAFF ID CARD');}
 renderer.domElement.addEventListener('click',()=>{if(started&&!ending&&!player.locked)renderer.domElement.requestPointerLock?.()});
 $('start').onclick=begin;$('resume').onclick=begin;
-document.addEventListener('pointerlockchange',()=>{player.locked=document.pointerLockElement===renderer.domElement;if(started&&!player.locked&&!ending){paused=true;$('overlay').style.display='flex';$('resume').style.display='inline-block';$('start').style.display='none';$('intro').textContent='The ward is still waiting. Click continue when you are ready.'}});
+document.addEventListener('pointerlockchange',()=>{const wasLocked=player.locked;player.locked=document.pointerLockElement===renderer.domElement;if(started&&wasLocked&&!player.locked&&!ending){paused=true;$('overlay').style.display='flex';$('resume').style.display='inline-block';$('start').style.display='none';$('intro').textContent='The ward is still waiting. Click continue when you are ready.'}});
 document.addEventListener('mousemove',e=>{if(!player.locked||!started)return;player.yaw-=e.movementX*.00165;player.pitch-=e.movementY*.00165;player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch))});
 document.addEventListener('keydown',e=>{player.keys[e.code]=true;if(e.code==='KeyF'){player.flash=!player.flash;flashlight.visible=player.flash}if(e.code==='KeyC')player.crouch=true;if(e.code==='Escape'&&player.locked)document.exitPointerLock();if(e.code==='KeyE')useAction()});
 document.addEventListener('keyup',e=>{player.keys[e.code]=false;if(e.code==='KeyC')player.crouch=false});
