@@ -200,6 +200,112 @@ function dressHospital(){
  }
 }
 dressHospital();
+
+/* ===== FULL-SCALE 3D SCENE PASS: staff, patients, sculptures and clinical clutter ===== */
+const figureMats={
+  coat:mat(0xb9c4bc,.94),scrubs:mat(0x263d3a,.95),blue:mat(0x344c5a,.95),
+  trousers:mat(0x202725,.96),shoe:mat(0x111615,.8),hair:mat(0x211c19,.98),
+  paleSkin:mat(0x9d887b,.98),mask:mat(0xc8d0c8,.9),white:mat(0xd4d8cf,.9),
+  red:mat(0x6b2925,.9),rubber:mat(0x252c29,.95)
+};
+const movingFigures=[];
+function capsuleBetween(parent,a,b,r,m){
+ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),v=new THREE.Vector3().subVectors(B,A);
+ const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(.02,v.length()-r*2),4,8),m);
+ mesh.position.copy(A).add(B).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+function makeStaff(x,z,kind='nurse',yaw=0,pose='standing'){
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;scene.add(g);
+ const isPatient=kind==='patient',uniform=isPatient?figureMats.blue:kind==='surgeon'?figureMats.scrubs:figureMats.coat;
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.62,5,10),uniform);torso.position.y=1.16;torso.castShadow=true;g.add(torso);
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.085,.1,.16,10),figureMats.paleSkin);neck.position.y=1.64;g.add(neck);
+ const headG=new THREE.Group();headG.position.set(0,1.91,0);g.add(headG);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.205,16,12),figureMats.paleSkin);head.scale.set(.88,1.12,.9);headG.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.212,14,10,0,Math.PI*2,0,Math.PI*.58),figureMats.hair);hair.position.y=.045;headG.add(hair);
+ const eyeMat=new THREE.MeshBasicMaterial({color:0x171716});
+ for(const ex of [-.075,.075]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),eyeMat);eye.position.set(ex,.015,-.178);headG.add(eye)}
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(.035,.09,6),figureMats.paleSkin);nose.rotation.x=-Math.PI/2;nose.position.set(0,-.035,-.19);headG.add(nose);
+ if(!isPatient){
+  const badge=detailBox(g,.17,1.28,-.265,.105,.14,.018,mat(0xd5d8c8));badge.rotation.z=-.12;
+  const lanyard=new THREE.Mesh(new THREE.TorusGeometry(.11,.012,5,18,Math.PI),figureMats.red);lanyard.position.set(0,1.48,-.19);g.add(lanyard);
+  if(kind==='surgeon'){const mask=detailBox(headG,0,-.075,-.18,.24,.105,.035,figureMats.mask);mask.rotation.x=-.08;detailBox(headG,0,.11,-.17,.31,.07,.06,figureMats.scrubs)}
+  else {const cap=new THREE.Mesh(new THREE.SphereGeometry(.22,12,8,0,Math.PI*2,0,Math.PI*.42),figureMats.white);cap.position.y=.12;headG.add(cap)}
+ }
+ const arms=[];
+ for(const side of [-1,1]){
+  const arm=capsuleBetween(g,[side*.29,1.42,0],[side*.39,.82,-.02],.095,uniform);arms.push(arm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),figureMats.paleSkin);hand.position.set(side*.4,.75,-.035);g.add(hand);
+  const leg=capsuleBetween(g,[side*.14,.72,0],[side*.16,.17,.015],.115,figureMats.trousers);
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.2,.12,.34),figureMats.shoe);shoe.position.set(side*.16,.08,-.07);g.add(shoe);
+ }
+ if(isPatient){headG.rotation.x=.28;headG.rotation.z=.18;torso.rotation.x=-.12}
+ if(pose==='slumped'){headG.rotation.x=.65;headG.rotation.z=.25;torso.rotation.x=-.12}
+ if(pose==='armsOut'){arms[0].rotation.z=-.55;arms[1].rotation.z=.55}
+ movingFigures.push({group:g,head:headG,arms,baseY:0,phase:Math.random()*6.28,kind});
+ return g;
+}
+function addWallMonitor(x,y,z){
+ detailBox(scene,x,y,z,.9,.68,.13,metalDark);detailBox(scene,x,y,z-.075,.78,.52,.018,mat(0x071512));
+ const trace=new THREE.Mesh(new THREE.PlaneGeometry(.68,.16),new THREE.MeshBasicMaterial({color:0x54bd91}));trace.position.set(x,y,z-.09);scene.add(trace);
+ const pts=[];for(let i=0;i<28;i++)pts.push(new THREE.Vector3(x-.32+i*.024,y+Math.sin(i*.7)*.035+(i%9===0?.09:0),z-.105));
+ const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x6ce0a4}));scene.add(line);
+}
+function addOxygenStation(x,z){
+ detailCyl(scene,x,.78,z,.19,.19,1.45,mat(0x7e9990,.35,.55),18);
+ detailCyl(scene,x,1.53,z,.2,.2,.08,metalDark,18);
+ detailCyl(scene,x,1.62,z,.055,.055,.18,metal,10);
+ detailBox(scene,x+.2,1.43,z,.28,.06,.08,mat(0x9eaa9f));
+ detailCyl(scene,x+.22,1.56,z,.045,.045,.15,mat(0x9c3027),10);
+}
+function addSurgicalTray(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ detailBox(g,0,.9,0,1.05,.07,.62,metal);detailBox(g,0,.84,0,.88,.025,.48,mat(0x9ca69e));
+ for(const sx of [-.43,.43])for(const sz of [-.23,.23]){detailCyl(g,sx,.44,sz,.025,.025,.85,metalDark,8);detailCyl(g,sx,.08,sz,.07,.07,.06,figureMats.rubber,10)}
+ for(let i=0;i<4;i++){const tool=detailCyl(g,-.3+i*.2,.98,0,.018,.018,.34,metal,8);tool.rotation.z=Math.PI/2}
+ const bowl=new THREE.Mesh(new THREE.SphereGeometry(.16,12,7,0,Math.PI*2,0,Math.PI/2),metal);bowl.position.set(.28,.98,.12);g.add(bowl);
+}
+function addAnatomyDisplay(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ detailBox(g,0,.85,0,.65,1.65,.45,mat(0x3d4945));
+ const torso=new THREE.Mesh(new THREE.SphereGeometry(.23,14,12),mat(0x9d8d7b));torso.scale.set(.85,1.5,.48);torso.position.set(0,1.15,-.27);g.add(torso);
+ const skull=new THREE.Mesh(new THREE.SphereGeometry(.15,12,10),mat(0x9d8d7b));skull.position.set(0,1.65,-.27);g.add(skull);
+ for(const side of [-1,1]){detailCyl(g,side*.17,1.05,-.27,.035,.035,.68,mat(0xb9a995),8);detailCyl(g,side*.1,.7,-.27,.028,.028,.48,mat(0xb9a995),8)}
+ detailBox(g,0,1.94,-.28,.78,.07,.5,metalDark);
+}
+function dressWithLife(){
+ // Human staff and patients are deliberately still at first glance.
+ makeStaff(3.9,0.0,'nurse',Math.PI,'standing');
+ makeStaff(-4.05,-10.8,'surgeon',Math.PI/2,'armsOut');
+ makeStaff(3.95,-17.4,'patient',Math.PI,'slumped');
+ makeStaff(-3.95,-34.8,'patient',Math.PI/2,'slumped');
+ makeStaff(3.9,-49.8,'nurse',Math.PI,'slumped');
+ addWallMonitor(-4.7,1.75,2.3);addWallMonitor(4.7,1.75,-9.6);
+ addWallMonitor(-5.7,1.8,-21.8);addWallMonitor(4.7,1.8,-35.2);
+ addOxygenStation(4.15,5.6);addOxygenStation(-4.25,-18.1);addOxygenStation(4.15,-36.2);
+ addSurgicalTray(-3.65,-22.5);addSurgicalTray(3.65,-26.1);
+ addAnatomyDisplay(4.75,-22.7);
+ // Supply shelves with individually modelled boxes, bottles and labelled drawers.
+ for(const [x,z] of [[-4.65,3.1],[4.65,-14.1],[-5.55,-31.5],[5.55,-48.8]]){
+  detailBox(scene,x,1.05,z,.22,2.05,1.55,metalDark);
+  for(let level=0;level<4;level++){
+   detailBox(scene,x, .38+level*.48,z-.04,.18,.045,1.42,metal);
+   for(let j=0;j<3;j++){const bottle=detailCyl(scene,x-.025,.57+level*.48,z-.48+j*.42,.07,.07,.25,level%2?figureMats.white:figureMats.blue,10);bottle.rotation.x=.04}
+  }
+ }
+ // Stained linen piles and scattered clinical equipment.
+ for(const [x,z] of [[-4.1,-2.3],[4.05,-8.4],[-4.3,-26.8],[4.1,-39.4]]){
+  const linen=detailBox(scene,x,.23,z,.8,.22,.65,mat(0x777f76));linen.rotation.y=.18;
+  const folded=detailBox(scene,x+.08,.37,z-.04,.55,.12,.43,mat(0x9da69b));folded.rotation.y=-.12;
+ }
+ // Hanging surgical lamps and exposed ceiling cable loops.
+ for(const [x,z] of [[-2.7,-19.7],[2.8,-23.5]]){
+  detailCyl(scene,x,2.72,z,.025,.025,.5,metalDark,8);
+  const lamp=new THREE.Mesh(new THREE.CylinderGeometry(.38,.52,.13,20),metal);lamp.position.set(x,2.42,z);scene.add(lamp);
+  for(let i=0;i<6;i++){const a=i*Math.PI/3;const bulb=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xd8e7d9}));bulb.position.set(x+Math.cos(a)*.3,2.33,z+Math.sin(a)*.3);scene.add(bulb)}
+ }
+}
+dressWithLife();
+
 const gltfLoader = new GLTFLoader();
 const HOSPITAL_BED_GLB = 'https://cdn.mint.gg/owned-artifacts/617638f1fecda1335e7639c972810a9bf08d4d5ac912620ea3968df2312a808c';
 gltfLoader.load(HOSPITAL_BED_GLB, gltf => {
