@@ -32,7 +32,6 @@ button{border:1px solid #8e2525;background:#651717;color:#fff;padding:14px 25px;
 #mobileActions button{width:58px;height:58px;padding:0;border-radius:50%;font-size:10px;letter-spacing:0;background:#101817dd;border:1px solid #aab4ad88}
 @media(max-width:700px){#mobile{display:flex}.topline{top:10px;left:12px;font-size:10px}.objective{top:34px;left:12px;font-size:10px;max-width:230px}.status{top:10px;right:12px;font-size:10px}#prompt{bottom:175px}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="overlay"><div class="panel">
@@ -69,13 +68,12 @@ button{border:1px solid #8e2525;background:#651717;color:#fff;padding:14px 25px;
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id);
 window.addEventListener('error',e=>{const msg=e.message||'Unknown game error';console.error('THE HOLLOW WARD runtime error:',e.error||msg);const intro=$('intro');if(intro)intro.textContent='GAME ERROR: '+msg+' — refresh the page. Open the browser console for details.';});
 window.addEventListener('unhandledrejection',e=>{const msg=e.reason?.message||String(e.reason||'Unknown loading error');console.error('THE HOLLOW WARD loading error:',e.reason);const intro=$('intro');if(intro)intro.textContent='GAME LOADING ERROR: '+msg+' — refresh the page.';});
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x050809);scene.fog=new THREE.FogExp2(0x111817,.027);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,90);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.domElement.style.position='fixed';renderer.domElement.style.inset='0';renderer.domElement.style.zIndex='0';renderer.domElement.style.width='100vw';renderer.domElement.style.height='100vh';renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
 const hemi=new THREE.HemisphereLight(0xa9c0c0,0x29221d,.82);scene.add(hemi);
 const ambient=new THREE.PointLight(0x8ba6a0,1.8,32);ambient.position.set(0,3,0);scene.add(ambient);
 const player={x:0,y:1.65,z:10,yaw:0,pitch:0,speed:0,crouch:false,flash:true,battery:100,keys:{},items:new Set(),alive:true,locked:false};
@@ -306,19 +304,7 @@ function dressWithLife(){
 }
 dressWithLife();
 
-const gltfLoader = new GLTFLoader();
-const HOSPITAL_BED_GLB = 'https://cdn.mint.gg/owned-artifacts/617638f1fecda1335e7639c972810a9bf08d4d5ac912620ea3968df2312a808c';
-gltfLoader.load(HOSPITAL_BED_GLB, gltf => {
-  hospitalBeds.forEach(placeholder => {
-    const model = gltf.scene.clone(true);
-    model.scale.setScalar(1.65);
-    const bounds = new THREE.Box3().setFromObject(model);
-    model.position.set(placeholder.position.x, -bounds.min.y, placeholder.position.z);
-    model.rotation.y = placeholder.rotation.y;
-    scene.add(model);
-    scene.remove(placeholder);
-  });
-}, undefined, error => console.warn('Hospital bed GLB unavailable; procedural beds remain visible.', error));
+// All hospital beds are built from local Three.js geometry; no remote model download is required.
 
 // Props / pickups
 function pickup(name,label,x,z,color){const o=new THREE.Mesh(new THREE.BoxGeometry(.28,.16,.18),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.35}));o.position.set(x,.95,z);o.userData={name,label};scene.add(o);return o}
@@ -348,14 +334,8 @@ for(const sx of [-1,1]){
 }
 const cap2=new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,.12,12),mat(0xd1d1c5));cap2.position.set(0,2.23,0);enemy.add(cap2);
 
-const ATTENDANT_GLB='https://cdn.mint.gg/owned-artifacts/66a66d41a30b6a5bd779dc4ee29fdd227531e837ae01ad8a8e3ba9b9f8fb3c6b';
-gltfLoader.load(ATTENDANT_GLB,gltf=>{
-  const figure=gltf.scene;
-  figure.scale.setScalar(1.02);
-  figure.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material&&o.material.color)o.material.color.set(0x555b55);}});
-  enemy.clear();
-  enemy.add(figure);
-},undefined,error=>console.warn('Attendant model failed to load; fallback remains.',error));
+// The Attendant uses the detailed local procedural model above so it is always present offline.
+
 const enemyState={active:false,search:false,last:new THREE.Vector3(),speed:1.15,stun:0,phase:0};
 function distance(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
 // flashlight
