@@ -38,7 +38,7 @@ button{border:1px solid #8e2525;background:#651717;color:#fff;padding:14px 25px;
 <div id="overlay"><div class="panel">
 <div class="kicker">A SURVIVAL HORROR EXPERIENCE</div><div class="title">THE HOLLOW<br>WARD</div>
 <p class="subtitle" id="intro">You woke up on an operating table. The hospital has been abandoned for years. The lights are dead, the exits are sealed… and someone is still making their rounds.</p>
-<button id="start">ENTER THE WARD</button><button id="resume" class="secondary" style="display:none">CONTINUE</button>
+<button id="start" type="button">ENTER THE WARD</button><button id="resume" type="button" class="secondary" style="display:none">CONTINUE</button>
 <div class="controls"><span><b>W A S D</b> MOVE</span><span><b>MOUSE</b> LOOK</span><span><b>E</b> INTERACT</span><span><b>F</b> FLASHLIGHT</span><span><b>SHIFT</b> RUN</span><span><b>C</b> CROUCH</span><span><b>ESC</b> PAUSE</span></div>
 <p style="font-size:10px;color:#626b67;margin:22px 0 0">HEADPHONES RECOMMENDED · YOUR FOOTSTEPS MATTER</p>
 </div></div>
@@ -49,6 +49,8 @@ button{border:1px solid #8e2525;background:#651717;color:#fff;padding:14px 25px;
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id);
+window.addEventListener('error',e=>{const msg=e.message||'Unknown game error';console.error('THE HOLLOW WARD runtime error:',e.error||msg);const intro=$('intro');if(intro)intro.textContent='GAME ERROR: '+msg+' — refresh the page. Open the browser console for details.';});
+window.addEventListener('unhandledrejection',e=>{const msg=e.reason?.message||String(e.reason||'Unknown loading error');console.error('THE HOLLOW WARD loading error:',e.reason);const intro=$('intro');if(intro)intro.textContent='GAME LOADING ERROR: '+msg+' — refresh the page.';});
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x050809);scene.fog=new THREE.FogExp2(0x111817,.027);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,90);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
@@ -238,8 +240,8 @@ function unlockDoor(mesh){removeCollider(mesh);showToast('THE LOCK CLICKS OPEN')
 function playTone(freq,dur,type='sine',vol=.04){try{const ctx=audioCtx();const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.value=vol;o.connect(g);g.connect(ctx.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);o.stop(ctx.currentTime+dur)}catch{}}
 let ctx=null;function audioCtx(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();return ctx}
 function scareSound(){try{const c=audioCtx(),n=c.sampleRate*.55,b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,1.5);const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=950;g.gain.value=.22;s.connect(f);f.connect(g);g.connect(c.destination);s.start()}catch{}}
-function begin(){started=true;paused=false;$('overlay').style.display='none';$('hud').style.display='block';if(document.pointerLockElement!==renderer.domElement&&renderer.domElement.requestPointerLock){try{renderer.domElement.requestPointerLock()}catch(err){console.warn('Pointer lock unavailable; click the game to enable mouse look.',err)}}if(ctx)ctx.resume();showToast('FIND THE STAFF ID CARD');}
-renderer.domElement.addEventListener('click',()=>{if(started&&!ending&&!player.locked)renderer.domElement.requestPointerLock?.()});
+function begin(){if(started&&!paused)return;started=true;paused=false;$('overlay').style.display='none';$('hud').style.display='block';if(ctx)ctx.resume().catch(()=>{});showToast('FIND THE STAFF ID CARD');}
+renderer.domElement.addEventListener('click',()=>{if(started&&!ending&&!player.locked){try{const lock=renderer.domElement.requestPointerLock?.();if(lock&&typeof lock.catch==='function')lock.catch(err=>console.warn('Mouse look unavailable:',err));}catch(err){console.warn('Mouse look unavailable:',err)}}});
 $('start').onclick=begin;$('resume').onclick=begin;
 document.addEventListener('pointerlockchange',()=>{const wasLocked=player.locked;player.locked=document.pointerLockElement===renderer.domElement;if(started&&wasLocked&&!player.locked&&!ending){paused=true;$('overlay').style.display='flex';$('resume').style.display='inline-block';$('start').style.display='none';$('intro').textContent='The ward is still waiting. Click continue when you are ready.'}});
 document.addEventListener('mousemove',e=>{if(!player.locked||!started)return;player.yaw-=e.movementX*.00165;player.pitch-=e.movementY*.00165;player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch))});
