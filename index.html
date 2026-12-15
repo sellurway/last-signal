@@ -222,7 +222,7 @@ const ATTENDANT_GLB='https://cdn.mint.gg/owned-artifacts/66a66d41a30b6a5bd779dc4
 gltfLoader.load(ATTENDANT_GLB,gltf=>{
   const figure=gltf.scene;
   figure.scale.setScalar(1.02);
-  figure.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  figure.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material&&o.material.color)o.material.color.set(0x555b55);}});
   enemy.clear();
   enemy.add(figure);
 },undefined,error=>console.warn('Attendant model failed to load; fallback remains.',error));
