@@ -53,7 +53,7 @@ const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,90);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
 const hemi=new THREE.HemisphereLight(0xa9c0c0,0x29221d,.82);scene.add(hemi);
 const ambient=new THREE.PointLight(0x8ba6a0,1.8,32);ambient.position.set(0,3,0);scene.add(ambient);
-const player={x:0,y:1.65,z:10,yaw:Math.PI,pitch:0,speed:0,crouch:false,flash:true,battery:100,keys:{},items:new Set(),alive:true,locked:false};
+const player={x:0,y:1.65,z:10,yaw:0,pitch:0,speed:0,crouch:false,flash:true,battery:100,keys:{},items:new Set(),alive:true,locked:false};
 camera.position.set(player.x,player.y,player.z);
 const mat=(color,rough=.9,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
 const wallMat=mat(0x65716d),floorMat=mat(0x555d59),tileMat=mat(0x727c77),darkMat=mat(0x090d0d),rust=mat(0x4b2520),cloth=mat(0x9ba6a0),skin=mat(0x9a887a);
@@ -250,7 +250,7 @@ function lose(){ending=true;document.exitPointerLock?.();$('hurt').style.backgro
 function blocked(nx,nz){for(const c of colliders){if(Math.abs(nx-c.x)<c.w/2+.35&&Math.abs(nz-c.z)<c.d/2+.35)return true}return false}
 function update(dt){if(!started||paused||ending)return;
 const forward=(player.keys.KeyW?1:0)-(player.keys.KeyS?1:0),side=(player.keys.KeyD?1:0)-(player.keys.KeyA?1:0),running=player.keys.ShiftLeft||player.keys.ShiftRight;
-const speed=player.crouch?1.35:running?4.0:2.8;const len=Math.hypot(forward,side)||1;const dx=(Math.sin(player.yaw)*forward+Math.cos(player.yaw)*side)/len*speed*dt;const dz=(Math.cos(player.yaw)*forward-Math.sin(player.yaw)*side)/len*speed*dt;
+const speed=player.crouch?1.35:running?4.0:2.8;const len=Math.hypot(forward,side)||1;const dx=(Math.sin(player.yaw)*forward+Math.cos(player.yaw)*side)/len*speed*dt;const dz=(-Math.cos(player.yaw)*forward-Math.sin(player.yaw)*side)/len*speed*dt;
 if(!blocked(player.x+dx,player.z))player.x+=dx;if(!blocked(player.x,player.z+dz))player.z+=dz;
 player.x=Math.max(-4.5,Math.min(4.5,player.x));player.z=Math.max(-58,Math.min(14,player.z));
 camera.position.set(player.x,player.crouch?1.05:1.65,player.z);camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
