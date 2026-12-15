@@ -218,6 +218,14 @@ for(const sx of [-1,1]){
 }
 const cap2=new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,.12,12),mat(0xd1d1c5));cap2.position.set(0,2.23,0);enemy.add(cap2);
 
+const ATTENDANT_GLB='https://cdn.mint.gg/owned-artifacts/66a66d41a30b6a5bd779dc4ee29fdd227531e837ae01ad8a8e3ba9b9f8fb3c6b';
+gltfLoader.load(ATTENDANT_GLB,gltf=>{
+  const figure=gltf.scene;
+  figure.scale.setScalar(1.02);
+  figure.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  enemy.clear();
+  enemy.add(figure);
+},undefined,error=>console.warn('Attendant model failed to load; fallback remains.',error));
 const enemyState={active:false,search:false,last:new THREE.Vector3(),speed:1.15,stun:0,phase:0};
 function distance(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
 // flashlight
