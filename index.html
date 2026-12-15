@@ -66,9 +66,9 @@ room(0,8,10,12);room(0,-5,10,14);room(0,-20,12,16);room(0,-37,10,16);room(0,-52,
 block(0,1.5,1,2.2,3,.25,wallMat);block(0,1.5,-12,2.2,3,.25,wallMat);block(0,1.5,-28,2.2,3,.25,wallMat);block(0,1.5,-45,2.2,3,.25,wallMat);
 for(let z of [8,-5,-20,-37,-52]){for(let x of [-3.8,3.8]){block(x,2.95,z,1.2,.12,1.2,mat(0x68706b));point(x,2.7,z,0x9aaca1,.55,7)}}
 function bed(x,z){block(x,.45,z,2.4,.25,4,mat(0x525b59));block(x, .72,z-1.35,2.2,.25,1.2,cloth);block(x,1.02,z-1.45,.7,.35,.7,skin)}
-bed(-3.1,7);bed(3.1,-5);bed(-3.5,-19);
+
 function cabinet(x,z){block(x,1.1,z,1.1,2.2,.8,mat(0x4a504c));block(x,1.1,z-.42,1,.06,.04,rust,false)}
-cabinet(3.5,2);cabinet(-3.5,-8);cabinet(4,-21);
+
 function sign(text,x,z){const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');g.fillStyle='#161b1a';g.fillRect(0,0,512,128);g.fillStyle='#c1c4b8';g.font='bold 42px Arial';g.fillText(text,22,80);const t=new THREE.CanvasTexture(c);const o=new THREE.Mesh(new THREE.PlaneGeometry(3, .75),new THREE.MeshBasicMaterial({map:t}));o.position.set(x,2.5,z);scene.add(o)}
 sign('EMERGENCY WARD',0,2.82);sign('PATIENT WING',0,-12.82);sign('SURGICAL BLOCK',0,-28.82);sign('BASEMENT',0,-45.82);
 const ceilingLights=[];for(let z of [8,-5,-20,-37,-52]){const l=point(0,2.65,z,0x9bb2a6,.8,9);ceilingLights.push(l)}
@@ -144,6 +144,10 @@ function curtain(x,z){
 function bin(x,z){detailCyl(scene,x,.42,z,.27,.23,.78,mat(0x53625c),16);detailCyl(scene,x,.83,z,.29,.29,.08,metalDark,16)}
 function wallCabinet(x,z){detailBox(scene,x,.95,z,1.12,1.5,.16,mat(0x52605a));detailBox(scene,x,.95,z-.1,1.02,1.37,.035,mat(0x9da69c));for(let i=0;i<3;i++)detailBox(scene,x-.32+i*.32,.95,z-.13,.02,1.1,.02,metalDark)}
 function dressHospital(){
+ // Seamless tiled floor overlays make the rooms read as a real clinical space.
+ for(const [x,z,w,d] of [[0,8,9.5,11.5],[0,-5,9.5,13.5],[0,-20,11.5,15.5],[0,-37,9.5,15.5],[0,-52,11.5,13.5]]){
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(w,d),tiled);floor.rotation.x=-Math.PI/2;floor.position.set(x,.012,z);floor.receiveShadow=true;scene.add(floor);
+ }
  bedDetailed(-3.15,7.1,.03);bedDetailed(3.1,-5.2,Math.PI);bedDetailed(-3.3,-18.9,.02);bedDetailed(3.25,-21.2,Math.PI);bedDetailed(-3.1,-36.5,0);bedDetailed(3.1,-51.4,Math.PI);
  bedside(-4.25,5.5);bedside(4.2,-3.6);bedside(-4.2,-17.4);
  ivStand(-2.1,5.6);ivStand(2.1,-6.5);ivStand(-2.1,-20.2);ivStand(2.1,-35.2);
@@ -182,7 +186,7 @@ function interactable(name,x,z,kind){const o=new THREE.Object3D();o.position.set
 const gen=interactable('generator',0,-38,'generator');const keypad=interactable('keypad',0,-53,'keypad');const exit=interactable('elevator',0,-54,'exit');
 const props=[];
 function addProp(x,y,z,w,h,d,m){const o=block(x,y,z,w,h,d,m,false);props.push(o);return o}
-addProp(-4,.6,8,.6,1.2,.6,mat(0x6a6d68));addProp(4,.8,-4,.8,1.6,.8,mat(0x424a48));addProp(-4,.5,-18,.7,1,.7,mat(0x424a48));
+
 for(let i=0;i<9;i++){const z=4-i*6;const stain=new THREE.Mesh(new THREE.CircleGeometry(.35+Math.random()*.4,16),new THREE.MeshBasicMaterial({color:0x301b19,transparent:true,opacity:.38}));stain.rotation.x=-Math.PI/2;stain.position.set((Math.random()-.5)*7,.012,z);scene.add(stain)}
 // The Attendant
 const enemy=new THREE.Group();const robe=new THREE.Mesh(new THREE.CapsuleGeometry(.38,1.15,4,8),mat(0x111514));robe.position.y=1.05;enemy.add(robe);
@@ -221,6 +225,11 @@ document.addEventListener('keyup',e=>{player.keys[e.code]=false;if(e.code==='Key
 function mobileHold(id,key){$(id).addEventListener('touchstart',e=>{e.preventDefault();player.keys[key]=true});$(id).addEventListener('touchend',()=>player.keys[key]=false);$(id).addEventListener('touchcancel',()=>player.keys[key]=false)}
 mobileHold('mrun','ShiftLeft');$('mflash').onclick=()=>{player.flash=!player.flash;flashlight.visible=player.flash};$('muse').onclick=useAction;
 let stickPointer=null;const stick=$('stick'),knob=$('knob');
+let touchLook=null;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){touchLook={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(!touchLook||e.pointerId!==touchLook.id)return;const dx=e.clientX-touchLook.x,dy=e.clientY-touchLook.y;player.yaw-=dx*.004;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch-dy*.0035));touchLook.x=e.clientX;touchLook.y=e.clientY});
+function endTouchLook(e){if(touchLook&&e.pointerId===touchLook.id)touchLook=null}
+renderer.domElement.addEventListener('pointerup',endTouchLook);renderer.domElement.addEventListener('pointercancel',endTouchLook);
 stick.addEventListener('pointerdown',e=>{stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e)});
 stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer)moveStick(e)});
 function moveStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=42,L=Math.hypot(dx,dy)||1;if(L>max){dx=dx/L*max;dy=dy/L*max}knob.style.transform='translate('+dx+'px,'+dy+'px)';player.keys.KeyA=dx<-12;player.keys.KeyD=dx>12;player.keys.KeyW=dy<-12;player.keys.KeyS=dy>12}
