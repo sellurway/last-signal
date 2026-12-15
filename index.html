@@ -47,6 +47,7 @@ button{border:1px solid #8e2525;background:#651717;color:#fff;padding:14px 25px;
 <div id="mobile"><div id="stick"><div id="knob"></div></div><div id="mobileActions"><button id="mrun">RUN</button><button id="mflash">LIGHT</button><button id="muse">USE</button></div></div>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x050809);scene.fog=new THREE.FogExp2(0x111817,.027);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,90);
@@ -71,7 +72,8 @@ function cabinet(x,z){block(x,1.1,z,1.1,2.2,.8,mat(0x4a504c));block(x,1.1,z-.42,
 
 function sign(text,x,z){const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');g.fillStyle='#161b1a';g.fillRect(0,0,512,128);g.fillStyle='#c1c4b8';g.font='bold 42px Arial';g.fillText(text,22,80);const t=new THREE.CanvasTexture(c);const o=new THREE.Mesh(new THREE.PlaneGeometry(3, .75),new THREE.MeshBasicMaterial({map:t}));o.position.set(x,2.5,z);scene.add(o)}
 sign('EMERGENCY WARD',0,2.82);sign('PATIENT WING',0,-12.82);sign('SURGICAL BLOCK',0,-28.82);sign('BASEMENT',0,-45.82);
-const ceilingLights=[];for(let z of [8,-5,-20,-37,-52]){const l=point(0,2.65,z,0x9bb2a6,.8,9);ceilingLights.push(l)}
+const ceilingLights=[];
+const hospitalBeds=[];for(let z of [8,-5,-20,-37,-52]){const l=point(0,2.65,z,0x9bb2a6,.8,9);ceilingLights.push(l)}
 // Doorway blockers are controlled by progression
 const door1=block(0,1.4,1,2.05,2.8,.18,rust);const door2=block(0,1.4,-12,2.05,2.8,.18,rust);const door3=block(0,1.4,-28,2.05,2.8,.18,rust);const door4=block(0,1.4,-45,2.05,2.8,.18,rust);
 function removeCollider(mesh){const i=colliders.findIndex(c=>c.mesh===mesh);if(i>=0)colliders.splice(i,1);scene.remove(mesh)}
@@ -148,7 +150,7 @@ function dressHospital(){
  for(const [x,z,w,d] of [[0,8,9.5,11.5],[0,-5,9.5,13.5],[0,-20,11.5,15.5],[0,-37,9.5,15.5],[0,-52,11.5,13.5]]){
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(w,d),tiled);floor.rotation.x=-Math.PI/2;floor.position.set(x,.012,z);floor.receiveShadow=true;scene.add(floor);
  }
- bedDetailed(-3.15,7.1,.03);bedDetailed(3.1,-5.2,Math.PI);bedDetailed(-3.3,-18.9,.02);bedDetailed(3.25,-21.2,Math.PI);bedDetailed(-3.1,-36.5,0);bedDetailed(3.1,-51.4,Math.PI);
+ hospitalBeds.push(bedDetailed(-3.15,7.1,.03),bedDetailed(3.1,-5.2,Math.PI),bedDetailed(-3.3,-18.9,.02),bedDetailed(3.25,-21.2,Math.PI),bedDetailed(-3.1,-36.5,0),bedDetailed(3.1,-51.4,Math.PI));
  bedside(-4.25,5.5);bedside(4.2,-3.6);bedside(-4.2,-17.4);
  ivStand(-2.1,5.6);ivStand(2.1,-6.5);ivStand(-2.1,-20.2);ivStand(2.1,-35.2);
  curtain(-1.75,6.6);curtain(1.75,-5.2);curtain(-1.75,-19.1);
@@ -174,6 +176,19 @@ function dressHospital(){
  }
 }
 dressHospital();
+const gltfLoader = new GLTFLoader();
+const HOSPITAL_BED_GLB = 'https://cdn.mint.gg/owned-artifacts/617638f1fecda1335e7639c972810a9bf08d4d5ac912620ea3968df2312a808c';
+gltfLoader.load(HOSPITAL_BED_GLB, gltf => {
+  hospitalBeds.forEach(placeholder => {
+    const model = gltf.scene.clone(true);
+    model.scale.setScalar(1.65);
+    const bounds = new THREE.Box3().setFromObject(model);
+    model.position.set(placeholder.position.x, -bounds.min.y, placeholder.position.z);
+    model.rotation.y = placeholder.rotation.y;
+    scene.add(model);
+    scene.remove(placeholder);
+  });
+}, undefined, error => console.warn('Hospital bed GLB unavailable; procedural beds remain visible.', error));
 
 // Props / pickups
 function pickup(name,label,x,z,color){const o=new THREE.Mesh(new THREE.BoxGeometry(.28,.16,.18),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.35}));o.position.set(x,.95,z);o.userData={name,label};scene.add(o);return o}
