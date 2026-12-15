@@ -71,11 +71,13 @@ import * as THREE from 'three';
 const $=id=>document.getElementById(id);
 window.addEventListener('error',e=>{const msg=e.message||'Unknown game error';console.error('THE HOLLOW WARD runtime error:',e.error||msg);const intro=$('intro');if(intro)intro.textContent='GAME ERROR: '+msg+' — refresh the page. Open the browser console for details.';});
 window.addEventListener('unhandledrejection',e=>{const msg=e.reason?.message||String(e.reason||'Unknown loading error');console.error('THE HOLLOW WARD loading error:',e.reason);const intro=$('intro');if(intro)intro.textContent='GAME LOADING ERROR: '+msg+' — refresh the page.';});
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x050809);scene.fog=new THREE.FogExp2(0x111817,.027);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x202522);scene.fog=new THREE.Fog(0x202522,24,78);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,90);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.domElement.style.position='fixed';renderer.domElement.style.inset='0';renderer.domElement.style.zIndex='0';renderer.domElement.style.width='100vw';renderer.domElement.style.height='100vh';renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
-const hemi=new THREE.HemisphereLight(0xa9c0c0,0x29221d,.82);scene.add(hemi);
-const ambient=new THREE.PointLight(0x8ba6a0,1.8,32);ambient.position.set(0,3,0);scene.add(ambient);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.domElement.style.position='fixed';renderer.domElement.style.inset='0';renderer.domElement.style.zIndex='0';renderer.domElement.style.width='100vw';renderer.domElement.style.height='100vh';renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.45;document.body.appendChild(renderer.domElement);
+const hemi=new THREE.HemisphereLight(0xd8e4df,0x514b43,2.15);scene.add(hemi);
+const ambient=new THREE.PointLight(0xc3d8ce,5.2,42);ambient.position.set(0,2.8,8.5);scene.add(ambient);
+const corridorFill=new THREE.PointLight(0xb6c8bd,3.2,30);corridorFill.position.set(0,2.65,0);scene.add(corridorFill);
+const spawnFill=new THREE.SpotLight(0xd9e4d8,95,34,Math.PI/3,.5,1.1);spawnFill.position.set(0,2.85,10);spawnFill.target.position.set(0,.7,2);scene.add(spawnFill,spawnFill.target);
 const player={x:0,y:1.65,z:10,yaw:0,pitch:0,speed:0,crouch:false,flash:true,battery:100,keys:{},items:new Set(),alive:true,locked:false};
 camera.position.set(player.x,player.y,player.z);
 const mat=(color,rough=.9,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
@@ -339,7 +341,7 @@ const cap2=new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,.12,12),mat(0xd1d1c5
 const enemyState={active:false,search:false,last:new THREE.Vector3(),speed:1.15,stun:0,phase:0};
 function distance(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
 // flashlight
-const flashlight=new THREE.SpotLight(0xd9e5d9,38,19,Math.PI/7,.45,1.5);flashlight.position.set(0,0,0);flashlight.target.position.set(0,0,-1);camera.add(flashlight);camera.add(flashlight.target);scene.add(camera);
+const flashlight=new THREE.SpotLight(0xe5eee6,72,28,Math.PI/5,.38,1.15);flashlight.position.set(0,0,0);flashlight.target.position.set(0,0,-1);camera.add(flashlight);camera.add(flashlight.target);scene.add(camera);
 const clock=new THREE.Clock();let started=false,paused=false,ending=false,toastTimer=0,noiseTimer=0,footstep=0,shake=0;
 function showToast(t){$('toast').textContent=t;$('toast').style.opacity=1;toastTimer=2.6}
 function objective(t){$('objective').textContent='OBJECTIVE: '+t}
