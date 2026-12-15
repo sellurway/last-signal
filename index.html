@@ -45,6 +45,28 @@ button{border:1px solid #8e2525;background:#651717;color:#fff;padding:14px 25px;
 <div id="hud"><div class="topline">THE HOLLOW WARD <span style="color:#812525">/</span> NIGHT SHIFT</div><div class="objective" id="objective">OBJECTIVE: Find the emergency exit key.</div><div class="status"><div id="inventory">INVENTORY: EMPTY</div><div id="battery" class="battery"><i></i></div><div id="batterylabel">FLASHLIGHT 100%</div></div><div id="cross"></div><div id="prompt"></div><div id="toast"></div></div>
 <div id="vignette"></div><div id="hurt"></div>
 <div id="mobile"><div id="stick"><div id="knob"></div></div><div id="mobileActions"><button id="mrun">RUN</button><button id="mflash">LIGHT</button><button id="muse">USE</button></div></div>
+<script>
+(function(){
+  const start=document.getElementById('start');
+  const overlay=document.getElementById('overlay');
+  const hud=document.getElementById('hud');
+  const intro=document.getElementById('intro');
+  if(start) start.addEventListener('click',function(){
+    window.__wardStartClicked=true;
+    if(overlay) overlay.style.display='none';
+    if(hud) hud.style.display='block';
+  },true);
+  function showBootError(message){
+    if(overlay) overlay.style.display='flex';
+    if(hud) hud.style.display='none';
+    if(intro) intro.textContent='THE GAME FAILED TO LOAD: '+message+'. Refresh the page. If this keeps happening, send us this message.';
+  }
+  window.addEventListener('error',function(e){showBootError(e.message||'JavaScript error');});
+  window.addEventListener('unhandledrejection',function(e){
+    const r=e.reason;showBootError(r&&r.message?r.message:String(r||'Module loading error'));
+  });
+})();
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -242,7 +264,7 @@ let ctx=null;function audioCtx(){if(!ctx)ctx=new (window.AudioContext||window.we
 function scareSound(){try{const c=audioCtx(),n=c.sampleRate*.55,b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,1.5);const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=950;g.gain.value=.22;s.connect(f);f.connect(g);g.connect(c.destination);s.start()}catch{}}
 function begin(){if(started&&!paused)return;started=true;paused=false;$('overlay').style.display='none';$('hud').style.display='block';if(ctx)ctx.resume().catch(()=>{});showToast('FIND THE STAFF ID CARD');}
 renderer.domElement.addEventListener('click',()=>{if(started&&!ending&&!player.locked){try{const lock=renderer.domElement.requestPointerLock?.();if(lock&&typeof lock.catch==='function')lock.catch(err=>console.warn('Mouse look unavailable:',err));}catch(err){console.warn('Mouse look unavailable:',err)}}});
-$('start').onclick=begin;$('resume').onclick=begin;
+$('start').addEventListener('click',begin);$('resume').addEventListener('click',begin);if(window.__wardStartClicked)begin();
 document.addEventListener('pointerlockchange',()=>{const wasLocked=player.locked;player.locked=document.pointerLockElement===renderer.domElement;if(started&&wasLocked&&!player.locked&&!ending){paused=true;$('overlay').style.display='flex';$('resume').style.display='inline-block';$('start').style.display='none';$('intro').textContent='The ward is still waiting. Click continue when you are ready.'}});
 document.addEventListener('mousemove',e=>{if(!player.locked||!started)return;player.yaw-=e.movementX*.00165;player.pitch-=e.movementY*.00165;player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch))});
 document.addEventListener('keydown',e=>{player.keys[e.code]=true;if(e.code==='KeyF'){player.flash=!player.flash;flashlight.visible=player.flash}if(e.code==='KeyC')player.crouch=true;if(e.code==='Escape'&&player.locked)document.exitPointerLock();if(e.code==='KeyE')useAction()});
