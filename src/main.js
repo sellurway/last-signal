@@ -41,7 +41,7 @@ async function fighter(gltf,teamColor,isPlayer){
 }
 const boxerLoader=new GLTFLoader();
 let boxerGLTF;
-try{boxerGLTF=await boxerLoader.loadAsync('https://grab3d.com/dl/boxer-rigged/boxer-rigged.glb')}catch(err){console.error('Realistic boxer model failed to load:',err);msg.textContent='BOXER MODEL FAILED TO LOAD — CHECK CONNECTION'}
+try{boxerGLTF=await boxerLoader.loadAsync('/boxer-rigged.glb')}catch(err){console.error('Realistic boxer model failed to load:',err);msg.textContent='BOXER MODEL FAILED TO LOAD — CHECK CONNECTION'}
 const p=boxerGLTF?await fighter(boxerGLTF,0xa51e2a,true):null;
 const e=boxerGLTF?await fighter(boxerGLTF,0x164b9b,false):null;
 if(p){p.root.position.set(-1.25,0,2)}
