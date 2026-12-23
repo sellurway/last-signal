@@ -11,7 +11,7 @@ const ui = {
   emergency:$('emergencyBtn'), blackout:$('blackout'), meeting:$('meeting'), voteGrid:$('voteGrid'),
   voteTimer:$('voteTimer'), announcement:$('announcement'), announceName:$('announceName'), announceText:$('announceText'),
   taskModal:$('taskModal'), taskHeading:$('taskHeading'), taskDescription:$('taskDescription'), taskProgress:$('taskProgress'),
-  end:$('endScreen'), roleToast:$('roleToast'), hint:$('hint')
+  end:$('endScreen'), roleToast:$('roleToast'), hint:$('hint'), skipVote:$('skipVote')
 };
 
 const TASKS = [
@@ -147,6 +147,7 @@ async function loadCharacter(){
     const gltf=await loader.loadAsync(MODEL_URL);
     characterTemplate=gltf.scene;characterAnimations=gltf.animations||[];
     characterTemplate.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material=o.material.clone();if(o.material.color)o.material.color.multiplyScalar(1.05);}}});
+    for(const p of players.values())if(!avatars.has(p.id))createAvatar(p);
   }catch(err){console.warn('Character GLB could not load',err);ui.homeStatus.textContent='Character model could not load. Check your internet connection and refresh.';}
 }
 function createAvatar(p){
@@ -187,7 +188,7 @@ function assignRoles(){
   const shuffled=[...list].sort(()=>Math.random()-.5);
   shuffled.slice(0,2).forEach(p=>p.role='killer');
   shuffled.slice(2).forEach(p=>p.role='guest');
-  for(const p of list){p.tasks=TASKS.sort(()=>Math.random()-.5).slice(0,3).map(t=>t.id);p.completed=[];}
+  for(const p of list){p.tasks=TASKS.sort(()=>Math.random()-.5).slice(0,3).map(t=>t.id);p.completed=[];p.emergencyUsed=false;}
   localRole=players.get(localId)?.role||'guest';
   const partners=list.filter(p=>p.role==='killer'&&p.id!==localId);killerPartner=partners[0]?.name||'';
 }
@@ -374,7 +375,7 @@ function resolveVote(force){
   else startNextDay();
   broadcastState();
 }
-function startNextDay(){phase='day';phaseRemaining=DAY_SECONDS;phaseEnds=performance.now()+DAY_SECONDS*1000;ui.phase.textContent='DAYTIME';ui.phaseDot.className='';killerPicks.clear();for(const p of players.values())p.emergencyUsed=false;if(localAlive)ui.hint.textContent='WASD MOVE · E INTERACT';}
+function startNextDay(){phase='day';phaseRemaining=DAY_SECONDS;phaseEnds=performance.now()+DAY_SECONDS*1000;ui.phase.textContent='DAYTIME';ui.phaseDot.className='';killerPicks.clear();if(localAlive)ui.hint.textContent='WASD MOVE · E INTERACT';}
 function finish(winner,message){
   phase='ended';gameStarted=false;ui.blackout.classList.add('hidden');ui.meeting.classList.add('hidden');
   ui.end.classList.remove('hidden');$('endTitle').textContent=winner==='guests'?'GUESTS WIN!':'KILLERS WIN!';$('endMessage').textContent=message;
@@ -447,10 +448,8 @@ function onWorldClick(event){
   if(phase!=='night'||localRole!=='killer'||!localAlive)return;
   const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
   raycaster.setFromCamera(pointer,camera);
-  const targets=[];for(const [id,model] of avatars){const p=players.get(id);if(p&&p.alive&&p.role!=='killer'&&id!==localId)targets.push(...model.children.filter(c=>c.isMesh||c.isSkinnedMesh));}
-  const hits=raycaster.intersectObjects(targets,true);if(!hits.length)return;
-  let node=hits[0].object;while(node&&!node.userData.playerId)node=node.parent;
-  const targetModel=[...avatars.entries()].find(([id,m])=>m===hits[0].object||m.getObjectById(hits[0].object.id));
+  const hits=raycaster.intersectObjects([...avatars.values()],true);if(!hits.length)return;
+  const targetModel=[...avatars.entries()].find(([id,m])=>{const p=players.get(id);return p&&p.alive&&p.role!=='killer'&&id!==localId&&!!m.getObjectById(hits[0].object.id);});
   const targetId=targetModel?.[0];if(!targetId)return;
   if(isHost){killerPicks.set(localId,targetId);if(isSolo){killerPicks.set('botkiller',targetId);}ui.hint.textContent='TARGET SELECTED — WAIT FOR THE OTHER KILLER.';}
   else hostConnection?.send({type:'pick',target:targetId});
