@@ -312,7 +312,7 @@ function interact(){
   if(phase!=='day'||!localAlive)return;
   const p=players.get(localId);if(!p)return;
   if(p.escaped)return;
-  const keyIndex=nearestAvailableKey(p);
+  const keyIndex=p.keysFound.length<KEYS_REQUIRED?nearestAvailableKey(p):null;
   if(keyIndex!==null){if(isHost)collectKey(p,keyIndex);else hostConnection?.send({type:'key',index:keyIndex});return;}
   if(p.keysFound.length>=KEYS_REQUIRED&&Math.hypot(p.x-ESCAPE_POINT.x,p.z-ESCAPE_POINT.z)<3){if(isHost)tryEscape(p);else hostConnection?.send({type:'escape'});return;}
   let nearest=null,dist=2.3;
