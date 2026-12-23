@@ -322,13 +322,10 @@ function completeTask(){miniFinish();}
 function interact(){
   if(phase!=='day'||!localAlive)return;
   const p=players.get(localId);if(!p)return;
-  if(p.escaped)return;
-  const keyIndex=p.keysFound.length<KEYS_REQUIRED?nearestAvailableKey(p):null;
-  if(keyIndex!==null){if(isHost)collectKey(p,keyIndex);else hostConnection?.send({type:'key',index:keyIndex});return;}
-  if(p.keysFound.length>=KEYS_REQUIRED&&Math.hypot(p.x-ESCAPE_POINT.x,p.z-ESCAPE_POINT.z)<3){if(isHost)tryEscape(p);else hostConnection?.send({type:'escape'});return;}
-  let nearest=null,dist=2.3;const availableTasks=p.tasks||localTasks;const completedTasks=p.completed||[];
+  const availableTasks=p.tasks||localTasks,completedTasks=p.completed||[];
+  let nearest=null,dist=2.3;
   for(const t of TASKS){if(!availableTasks.includes(t.id)||completedTasks.includes(t.id))continue;const d=Math.hypot(p.x-t.x,p.z-t.z);if(d<dist){nearest=t;dist=d;}}
-  if(nearest)openTask(nearest);else if(p.keysFound.length>=KEYS_REQUIRED)ui.hint.textContent='You have all 5 keys! Reach the FRONT GATE and press E.';else ui.hint.textContent='Explore the mansion — find glowing keys and finish your chores.';
+  if(nearest)openTask(nearest);else ui.hint.textContent='No task nearby — explore the mansion.';
 }
 function startNight(){
   phase='night';phaseRemaining=NIGHT_SECONDS;phaseEnds=performance.now()+NIGHT_SECONDS*1000;killerPicks.clear();
