@@ -537,7 +537,7 @@ function animate(){
 function resizeRenderer(){if(!renderer)return;const host=renderer.domElement.parentElement||$('game');const w=Math.max(1,host.clientWidth||innerWidth),h=Math.max(1,host.clientHeight||innerHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(devicePixelRatio,2));}
 function onResize(){resizeRenderer();}
 
-$('soloBtn').addEventListener('click',async()=>{try{await loadCharacter(selectedCharacter);startSolo();}catch(e){setStatus('Character model failed to load. Try another character.');}});
+$('soloBtn').addEventListener('click',()=>{startSolo();loadCharacter(selectedCharacter).catch(e=>console.warn('Using built-in guest character fallback:',e));});
 $('createBtn').addEventListener('click',()=>{createPrivateRoom();});
 $('joinBtn').addEventListener('click',()=>{joinPrivateRoom();});
 $('startOnline').addEventListener('click',()=>startOnlineMatch());
