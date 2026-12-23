@@ -278,7 +278,7 @@ function handleClientMessage(data){
   if(data.type==='announcement')showAnnouncement(data.name,data.text);
   if(data.type==='end')endGame(data.winner,data.message);
 }
-function publicPlayer(p){return{id:p.id,name:p.name,x:p.x,z:p.z,alive:p.alive,color:p.color,moveX:p.moveX,moveZ:p.moveZ,characterId:p.characterId||'female-a',tone:p.tone||'#ffffff',emergencyUsed:!!p.emergencyUsed};}
+function publicPlayer(p){return{id:p.id,name:p.name,x:p.x,z:p.z,alive:p.alive,color:p.color,moveX:p.moveX,moveZ:p.moveZ,characterId:p.characterId||'female-a',tone:p.tone||'#ffffff',completed:p.completed||[],emergencyUsed:!!p.emergencyUsed};}
 function broadcastLobby(){
   const list=[...players.values()].map(publicPlayer);
   for(const c of connections.values())c.send({type:'lobby',players:list,info:players.size+' / 10 guests in the mansion. Host can start with 4 or more.'});
@@ -320,7 +320,7 @@ function startMiniGame(t){
 }
 function completeTask(){miniFinish();}
 function interact(){
-  if(phase!=='day'||!localAlive)return;
+  if(phase!=='day'||!localAlive||!ui.taskModal.classList.contains('hidden'))return;
   const p=players.get(localId);if(!p)return;
   const availableTasks=p.tasks||localTasks,completedTasks=p.completed||[];
   let nearest=null,dist=2.3;
@@ -534,7 +534,7 @@ document.querySelectorAll('[data-key]').forEach(b=>{
   const down=e=>{e.preventDefault();keys[key]=true;};const up=e=>{e.preventDefault();keys[key]=false;};
   b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointerleave',up);b.addEventListener('pointercancel',up);
 });
-$('mobileUse').addEventListener('pointerdown',e=>{e.preventDefault();interact();});
+
 $('mobileUse').addEventListener('contextmenu',e=>e.preventDefault());
 $('announcement').addEventListener('click',e=>{if(e.target===ui.announcement)continueMorning();});
 $('taskModal').addEventListener('click',e=>{if(e.target===ui.taskModal)ui.taskModal.classList.add('hidden');});
