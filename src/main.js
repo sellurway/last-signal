@@ -33,7 +33,7 @@ let renderer,scene,camera,clock3d,characterTemplate,characterAnimations=[];
 let localId='local-player', localName='Guest', isHost=false, isSolo=false, peer=null, hostConnection=null;
 let connections=new Map(), players=new Map(), phase='menu', phaseEnds=0, phaseRemaining=DAY_SECONDS;
 let gameStarted=false, selectedTask=null, taskHold=0, taskDone=false, meetingReason='', voteEnds=0, voteTally=new Map(), usedEmergency=new Set();
-let localRole='guest', localAlive=true, killerPicks=new Map(), lastStateAt=0, frame=0;
+let localRole='guest', localAlive=true, killerPartner='', killerPicks=new Map(), lastStateAt=0, frame=0;
 const keys={w:false,a:false,s:false,d:false,shift:false};
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
 const avatars=new Map(), botTargets=new Map(), mixers=new Map();
@@ -189,6 +189,7 @@ function assignRoles(){
   shuffled.slice(2).forEach(p=>p.role='guest');
   for(const p of list){p.tasks=TASKS.sort(()=>Math.random()-.5).slice(0,3).map(t=>t.id);p.completed=[];}
   localRole=players.get(localId)?.role||'guest';
+  const partners=list.filter(p=>p.role==='killer'&&p.id!==localId);killerPartner=partners[0]?.name||'';
 }
 function startSolo(){
   isSolo=true;isHost=true;localId='solo-you';localName=cleanName();
@@ -225,22 +226,22 @@ function handleHostMessage(from,data){
     renderRoster();
   }
   if(data.type==='move'&&gameStarted){const p=players.get(from);if(p&&p.alive){p.moveX=clamp(data.x,-1,1);p.moveZ=clamp(data.z,-1,1);}}
-  if(data.type==='pick'&&phase==='night'){killerPicks.set(from,data.target);resolveKillerPicks();}
+  if(data.type==='pick'&&phase==='night'){const killer=players.get(from),target=players.get(data.target);if(killer?.alive&&killer.role==='killer'&&target?.alive&&target.role!=='killer')killerPicks.set(from,data.target);}
   if(data.type==='vote'&&phase==='meeting')voteTally.set(from,data.target||'skip');
-  if(data.type==='call'&&phase==='day')startMeeting(players.get(from)?.name+' called an emergency meeting.',from);
+  if(data.type==='call'&&phase==='day'){const caller=players.get(from);if(caller&&caller.alive&&!caller.emergencyUsed){caller.emergencyUsed=true;startMeeting(caller.name+' called an emergency meeting.',from);}}
   if(data.type==='task'&&phase==='day'){const p=players.get(from);if(p&&p.tasks.includes(data.task)&&!p.completed.includes(data.task))p.completed.push(data.task);}
 }
 function handleClientMessage(data){
   if(!data||typeof data!=='object')return;
-  if(data.type==='welcome'){localId=data.id;ui.lobbyCode.textContent=data.code;showOnly('lobby');}
-  if(data.type==='lobby'){ui.lobbyInfo.textContent=data.info;ui.roster.innerHTML=data.players.map(p=>'<div class="roster-person">'+escapeHtml(p.name)+'</div>').join('');}
-  if(data.type==='start'){localRole=data.role;localAlive=true;gameStarted=true;phase='day';phaseRemaining=DAY_SECONDS;localTasks=data.tasks||[];showOnly(null);ui.hud.classList.remove('hidden');showRole();renderTasks();}
+  if(data.type==='welcome'){localId=data.id;ui.lobbyCode.textContent=data.code;showOnly('lobby');$('startOnline').classList.add('hidden');}
+  if(data.type==='lobby'){ui.lobbyInfo.textContent=data.info;ui.roster.innerHTML=data.players.map(p=>'<div class="roster-person">'+escapeHtml(p.name)+'</div>').join('');$('startOnline').classList.add('hidden');}
+  if(data.type==='start'){localRole=data.role;localAlive=true;killerPartner=data.partner||'';gameStarted=true;phase='day';phaseRemaining=DAY_SECONDS;localTasks=data.tasks||[];showOnly(null);ui.hud.classList.remove('hidden');showRole();renderTasks();}
   if(data.type==='state'){applySnapshot(data);}
   if(data.type==='meeting')openMeeting(data.reason,data.players,data.remaining);
   if(data.type==='announcement')showAnnouncement(data.name,data.text);
   if(data.type==='end')endGame(data.winner,data.message);
 }
-function publicPlayer(p){return{id:p.id,name:p.name,x:p.x,z:p.z,alive:p.alive,color:p.color,moveX:p.moveX,moveZ:p.moveZ};}
+function publicPlayer(p){return{id:p.id,name:p.name,x:p.x,z:p.z,alive:p.alive,color:p.color,moveX:p.moveX,moveZ:p.moveZ,emergencyUsed:!!p.emergencyUsed};}
 function broadcastLobby(){
   const list=[...players.values()].map(publicPlayer);
   for(const c of connections.values())c.send({type:'lobby',players:list,info:players.size+' / 10 guests in the mansion. Host can start with 4 or more.'});
@@ -251,14 +252,15 @@ function renderRoster(){
   broadcastLobby();
 }
 function startOnlineMatch(){
+  if(!isHost)return;
   if(players.size<4){ui.lobbyInfo.textContent='At least 4 players are needed to start a match.';return;}
   assignRoles();beginGame();
-  for(const [id,c] of connections){const p=players.get(id);c.send({type:'start',role:p.role,tasks:p.tasks});}
+  for(const [id,c] of connections){const p=players.get(id);const partner=[...players.values()].find(q=>q.role==='killer'&&q.id!==id);c.send({type:'start',role:p.role,tasks:p.tasks,partner:p.role==='killer'?(partner?.name||''):''});}
   showOnly(null);ui.hud.classList.remove('hidden');showRole();renderTasks();
 }
 function beginGame(){gameStarted=true;phase='day';phaseRemaining=DAY_SECONDS;phaseEnds=performance.now()+DAY_SECONDS*1000;voteTally.clear();killerPicks.clear();ui.phase.textContent='DAYTIME';}
 function showRole(){
-  const killer=localRole==='killer';ui.roleToast.textContent=killer?'YOU ARE A KILLER. BLEND IN.':'YOU ARE A GUEST. FIND THE KILLERS.';
+  const killer=localRole==='killer';ui.roleToast.textContent=killer?('YOU ARE A KILLER. BLEND IN.'+(killerPartner?' YOUR PARTNER: '+killerPartner:'')):'YOU ARE A GUEST. FIND THE KILLERS.';
   ui.roleToast.classList.remove('hidden');ui.roleToast.classList.toggle('killer',killer);
   setTimeout(()=>ui.roleToast.classList.add('hidden'),5200);
 }
@@ -312,7 +314,7 @@ function endNight(){
       const aliveKillers=[...players.values()].filter(p=>p.alive&&p.role==='killer');
       if(aliveKillers.some(p=>p.id===localId)&&killerPicks.has(localId))victim=killerPicks.get(localId);
       else if(aliveKillers.length){const candidates=[...players.values()].filter(p=>p.alive&&p.role!=='killer');victim=candidates[Math.floor(Math.random()*candidates.length)]?.id||null;}
-    }else if(picks.length>=2&&picks[0]===picks[1])victim=picks[0];
+    }else if(picks.length>=2&&picks.every(x=>x===picks[0]))victim=picks[0];
     if(victim)eliminate(victim);
     startAnnouncement(victim);
   }else{hostConnection?.send({type:'nightDone'});}
@@ -344,12 +346,13 @@ function startMeeting(reason,caller){
   for(const c of connections.values())c.send({type:'meeting',reason,players:[...players.values()].filter(p=>p.alive).map(publicPlayer),remaining:VOTE_SECONDS});
 }
 function openMeeting(reason,list,remaining=VOTE_SECONDS){
-  ui.blackout.classList.add('hidden');ui.meetingReason.textContent=reason;ui.meetingTitle.textContent='WHO LOOKS SUSPICIOUS?';
+  ui.blackout.classList.add('hidden');ui.skipVote.disabled=!localAlive;ui.meetingReason.textContent=reason;ui.meetingTitle.textContent='WHO LOOKS SUSPICIOUS?';
   ui.voteGrid.innerHTML=list.filter(p=>p.alive&&p.id!==localId).map(p=>'<button class="vote-person" data-vote="'+p.id+'">'+escapeHtml(p.name)+'</button>').join('');
   ui.voteGrid.querySelectorAll('[data-vote]').forEach(b=>b.addEventListener('click',()=>castVote(b.dataset.vote)));
   ui.meeting.classList.remove('hidden');ui.voteTimer.textContent='VOTING · '+formatTime(remaining);
 }
 function castVote(target){
+  if(!localAlive)return;
   if(isHost){voteTally.set(localId,target);if(isSolo)resolveVote(false);}
   else hostConnection?.send({type:'vote',target});
   ui.meeting.querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -449,7 +452,7 @@ function onWorldClick(event){
   let node=hits[0].object;while(node&&!node.userData.playerId)node=node.parent;
   const targetModel=[...avatars.entries()].find(([id,m])=>m===hits[0].object||m.getObjectById(hits[0].object.id));
   const targetId=targetModel?.[0];if(!targetId)return;
-  if(isHost){killerPicks.set(localId,targetId);if(isSolo){killerPicks.set('botkiller',targetId);}else resolveKillerPicks();ui.hint.textContent='TARGET SELECTED — WAIT FOR THE OTHER KILLER.';}
+  if(isHost){killerPicks.set(localId,targetId);if(isSolo){killerPicks.set('botkiller',targetId);}ui.hint.textContent='TARGET SELECTED — WAIT FOR THE OTHER KILLER.';}
   else hostConnection?.send({type:'pick',target:targetId});
 }
 function animate(){
