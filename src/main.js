@@ -66,7 +66,7 @@ const worldBounds={minX:-21.8,maxX:21.8,minZ:-19.8,maxZ:19.8};
 let lastSend=0, taskKeyDown=false, lastAnnouncement='', localTasks=[];
 const mats={};
 let ambient,mainLight,roomLights=[];
-const solidRects=[{x:-10,z:0,w:12,d:.8},{x:5.5,z:0,w:5,d:.8},{x:-4,z:-11.5,w:.8,d:7},{x:4,z:11.5,w:.8,d:7},{x:10,z:-7,w:9,d:.8},{x:-10,z:7,w:9,d:.8}];
+const solidRects=[{x:-10,z:0,w:12,d:.8},{x:5.5,z:0,w:5,d:.8},{x:-4,z:-11.5,w:.8,d:7},{x:4,z:11.5,w:.8,d:7},{x:10,z:-7,w:9,d:.8},{x:-10,z:7,w:9,d:.8},{x:-8,z:-5,w:3.3,d:1.3},{x:8,z:-5,w:3.3,d:1.3},{x:-8,z:4,w:3.3,d:1.3},{x:-14,z:-10,w:2.7,d:.9},{x:-6,z:-10,w:2.7,d:.9},{x:7,z:-10,w:3,d:1},{x:11,z:-10,w:3,d:1},{x:9,z:-7,w:3.3,d:2.2},{x:7,z:2,w:5.2,d:2.4},{x:-12,z:10,w:4.2,d:2.7},{x:12,z:10,w:4.2,d:2.7},{x:2,z:-3,w:2.5,d:1.6},{x:-8,z:-2,w:2.7,d:.8},{x:0,z:10,w:1.1,d:1.1}];
 const PLAYER_RADIUS=.48;
 
 function showOnly(which){
@@ -215,7 +215,7 @@ function addPlayer(p){players.set(p.id,{...p});loadCharacter(p.characterId||sele
 function createPlayer(id,name,isLocal=false,bot=false){
   const palette=['#ffb14f','#e97885','#77a7df','#78b991','#ba8ed1','#e2bd61','#65b8b9','#e18c54','#9c9cdd','#e7a1c7'];
   const index=players.size;
-  const p={id,name,x:(Math.random()-.5)*15,z:(Math.random()-.5)*13,alive:true,role:'guest',isLocal,bot,color:palette[index%palette.length],colorHue:index*.07,characterId:isLocal?selectedCharacter:CHARACTER_CATALOG[(index+1)%CHARACTER_CATALOG.length].id,tone:isLocal?selectedTone:'#ffffff',moveX:0,moveZ:0,tasks:[],completed:[],emergencyUsed:false};
+  const p={id,name,x:(Math.random()-.5)*5,z:(Math.random()-.5)*7,alive:true,role:'guest',isLocal,bot,color:palette[index%palette.length],colorHue:index*.07,characterId:isLocal?selectedCharacter:CHARACTER_CATALOG[(index+1)%CHARACTER_CATALOG.length].id,tone:isLocal?selectedTone:'#ffffff',moveX:0,moveZ:0,tasks:[],completed:[],emergencyUsed:false};
   players.set(id,p);loadCharacter(p.characterId).catch(()=>{});return p;
 }
 function assignRoles(){
@@ -278,7 +278,7 @@ function handleClientMessage(data){
   if(data.type==='announcement')showAnnouncement(data.name,data.text);
   if(data.type==='end')endGame(data.winner,data.message);
 }
-function publicPlayer(p){return{id:p.id,name:p.name,x:p.x,z:p.z,alive:p.alive,color:p.color,moveX:p.moveX,moveZ:p.moveZ,characterId:p.characterId||'female-a',tone:p.tone||'#ffffff',emergencyUsed:!!p.emergencyUsed,keysFound:p.keysFound||[],escaped:!!p.escaped};}
+function publicPlayer(p){return{id:p.id,name:p.name,x:p.x,z:p.z,alive:p.alive,color:p.color,moveX:p.moveX,moveZ:p.moveZ,characterId:p.characterId||'female-a',tone:p.tone||'#ffffff',emergencyUsed:!!p.emergencyUsed};}
 function broadcastLobby(){
   const list=[...players.values()].map(publicPlayer);
   for(const c of connections.values())c.send({type:'lobby',players:list,info:players.size+' / 10 guests in the mansion. Host can start with 4 or more.'});
@@ -315,7 +315,7 @@ function startMiniGame(t){
  const area=$('miniGameArea'),type=['memory','wires','code','sort'][Math.floor(Math.random()*4)];activeMini={type,step:0};
  if(type==='memory'){const symbols=['●','◆','★','▲'],seq=Array.from({length:4},()=>Math.floor(Math.random()*4));area.innerHTML='<p class="mini-instruction">MEMORISE THE LIGHTS, THEN REPEAT THE SEQUENCE.</p><div class="memory-grid">'+symbols.map((v,i)=>'<button class="memory-tile" data-mem="'+i+'" disabled>'+v+'</button>').join('')+'</div><p id="miniStatus">WATCH THE PATTERN...</p>';let idx=0;const show=()=>{const b=area.querySelector('[data-mem="'+seq[idx]+'"]');b.classList.add('lit');setTimeout(()=>{b.classList.remove('lit');idx++;if(idx<seq.length)setTimeout(show,250);else{area.querySelectorAll('[data-mem]').forEach(x=>x.disabled=false);$('miniStatus').textContent='YOUR TURN — REPEAT IT';}},500);};setTimeout(show,350);area.querySelectorAll('[data-mem]').forEach(b=>b.addEventListener('click',()=>{if(Number(b.dataset.mem)!==seq[activeMini.step]){activeMini.step=0;$('miniStatus').textContent='WRONG ORDER — TRY AGAIN';return;}activeMini.step++;if(activeMini.step===4)miniFinish();else $('miniStatus').textContent='CORRECT · '+activeMini.step+'/4';}));}
  else if(type==='wires'){const colors=['red','blue','yellow','green'],order=[...colors].sort(()=>Math.random()-.5);area.innerHTML='<p class="mini-instruction">CONNECT EACH CABLE TO ITS MATCHING SOCKET.</p><div class="wire-grid">'+colors.map(c=>'<button class="wire-button '+c+'" data-wire="'+c+'">'+c.toUpperCase()+'</button>').join('')+'</div><div class="wire-targets">'+order.map((c,i)=>'<button class="wire-slot" data-slot="'+i+'">SOCKET '+(i+1)+'</button>').join('')+'</div><p id="miniStatus">SELECT A CABLE, THEN ITS SOCKET.</p>';let chosen=null;area.querySelectorAll('[data-wire]').forEach(b=>b.addEventListener('click',()=>{chosen=b.dataset.wire;area.querySelectorAll('[data-wire]').forEach(x=>x.classList.toggle('selected',x===b));}));area.querySelectorAll('[data-slot]').forEach(b=>b.addEventListener('click',()=>{if(!chosen)return;const slot=Number(b.dataset.slot);if(order[slot]!==chosen){$('miniStatus').textContent='NOT A MATCH — TRY AGAIN';return;}b.textContent='✓ '+chosen.toUpperCase();b.disabled=true;area.querySelector('[data-wire="'+chosen+'"]').disabled=true;chosen=null;if(area.querySelectorAll('[data-slot]:disabled').length===4)miniFinish();}));}
- else if(type==='code'){const target=Array.from({length:3},()=>Math.floor(Math.random()*9)+1);area.innerHTML='<p class="mini-instruction">CRACK THE THREE-DIGIT SAFE CODE.</p><div class="code-row">'+[0,1,2].map(i=>'<input class="code-digit" data-digit="'+i+'" inputmode="numeric" maxlength="1" placeholder="?">').join('')+'</div><p id="miniStatus">ENTER THE 3 DIGITS AND CHECK.</p><button id="checkMini" class="primary">UNLOCK</button>';area.querySelector('#checkMini').addEventListener('click',()=>{const guess=[...area.querySelectorAll('[data-digit]')].map(x=>Number(x.value));if(guess.every((n,i)=>n===target[i]))miniFinish();else $('miniStatus').textContent='Wrong combination. Try again.';});}
+ else if(type==='code'){const target=[4,2,8];area.innerHTML='<p class="mini-instruction">CRACK THE SAFE: A CHAIR HAS 4 LEGS, A BICYCLE HAS 2 WHEELS, AN OCTAGON HAS 8 SIDES.</p><div class="code-row">'+[0,1,2].map(i=>'<input class="code-digit" data-digit="'+i+'" inputmode="numeric" maxlength="1" placeholder="?">').join('')+'</div><p id="miniStatus">ENTER THE 3 DIGITS AND CHECK.</p><button id="checkMini" class="primary">UNLOCK</button>';area.querySelector('#checkMini').addEventListener('click',()=>{const guess=[...area.querySelectorAll('[data-digit]')].map(x=>Number(x.value));if(guess.every((n,i)=>n===target[i]))miniFinish();else $('miniStatus').textContent='Wrong combination. Try again.';});}
  else{const correct=['A','B','C','D'],shuffled=[...correct].sort(()=>Math.random()-.5);area.innerHTML='<p class="mini-instruction">SORT THE BOOKS IN ORDER: A → B → C → D.</p><div class="sort-grid">'+shuffled.map(c=>'<button class="sort-book" data-book="'+c+'">'+c+'</button>').join('')+'</div><p id="miniStatus">CLICK THE BOOKS IN ORDER.</p>';let n=0;area.querySelectorAll('[data-book]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.book!==correct[n]){$('miniStatus').textContent='WRONG BOOK — START AGAIN';n=0;area.querySelectorAll('[data-book]').forEach(x=>{x.disabled=false;x.classList.remove('picked');});return;}b.disabled=true;b.classList.add('picked');n++;$('miniStatus').textContent='SORTED · '+n+'/4';if(n===4)miniFinish();}));}
 }
 function completeTask(){miniFinish();}
@@ -326,8 +326,8 @@ function interact(){
   const keyIndex=p.keysFound.length<KEYS_REQUIRED?nearestAvailableKey(p):null;
   if(keyIndex!==null){if(isHost)collectKey(p,keyIndex);else hostConnection?.send({type:'key',index:keyIndex});return;}
   if(p.keysFound.length>=KEYS_REQUIRED&&Math.hypot(p.x-ESCAPE_POINT.x,p.z-ESCAPE_POINT.z)<3){if(isHost)tryEscape(p);else hostConnection?.send({type:'escape'});return;}
-  let nearest=null,dist=2.3;
-  for(const t of TASKS){if(!p.tasks.includes(t.id)||p.completed.includes(t.id))continue;const d=Math.hypot(p.x-t.x,p.z-t.z);if(d<dist){nearest=t;dist=d;}}
+  let nearest=null,dist=2.3;const availableTasks=p.tasks||localTasks;const completedTasks=p.completed||[];
+  for(const t of TASKS){if(!availableTasks.includes(t.id)||completedTasks.includes(t.id))continue;const d=Math.hypot(p.x-t.x,p.z-t.z);if(d<dist){nearest=t;dist=d;}}
   if(nearest)openTask(nearest);else if(p.keysFound.length>=KEYS_REQUIRED)ui.hint.textContent='You have all 5 keys! Reach the FRONT GATE and press E.';else ui.hint.textContent='Explore the mansion — find glowing keys and finish your chores.';
 }
 function startNight(){
@@ -463,7 +463,7 @@ function updateBots(dt){
     if(!p.bot||!p.alive)continue;
     let target=botTargets.get(p.id);
     if(!target||Math.hypot(p.x-target.x,p.z-target.z)<.7){target=TASKS[Math.floor(Math.random()*TASKS.length)];botTargets.set(p.id,target);}
-    if(phase==='day'){const dx=target.x-p.x,dz=target.z-p.z,len=Math.hypot(dx,dz)||1;p.moveX=dx/len;p.moveZ=dz/len;p.x=clamp(p.x+p.moveX*dt*1.25,worldBounds.minX,worldBounds.maxX);p.z=clamp(p.z+p.moveZ*dt*1.25,worldBounds.minZ,worldBounds.maxZ);}
+    if(phase==='day'){const dx=target.x-p.x,dz=target.z-p.z,len=Math.hypot(dx,dz)||1;p.moveX=dx/len;p.moveZ=dz/len;moveWithCollision(p,p.moveX*dt*1.25,p.moveZ*dt*1.25);}
   }
 }
 function hostTick(dt){
@@ -524,7 +524,7 @@ ui.emergency.addEventListener('click',emergencyMeeting);
 $('continueBtn').addEventListener('click',continueMorning);
 $('skipVote').addEventListener('click',()=>castVote('skip'));
 $('closeTask').addEventListener('click',()=>ui.taskModal.classList.add('hidden'));
-$('doTask').addEventListener('click',completeTask);
+
 $('playAgain').addEventListener('click',()=>location.reload());
 $('backHome').addEventListener('click',()=>location.reload());
 $('mobileUse').addEventListener('click',interact);
