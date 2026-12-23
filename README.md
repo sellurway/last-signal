@@ -44,3 +44,11 @@ The prototype loads the animated RobotExpressive sample model from the Three.js 
 ## Deploy
 
 Build with `npm run build` and deploy the `dist` folder as a Vite site on Vercel.
+
+
+## Character assets
+
+LAST GUEST uses 12 rigged, animated Kenney Mini Characters GLB models, distributed under CC0 1.0 via MeshCrate's model files. The in-game character studio lets players select a character, apply a style tint, and save a display name. Character models are loaded on demand.
+
+- Original asset pack: https://kenney.nl/assets/mini-characters
+- License: https://creativecommons.org/publicdomain/zero/1.0/
