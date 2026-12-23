@@ -166,7 +166,7 @@ function saveCustomize(){localStorage.setItem('lastGuestCharacter',selectedChara
 function createAvatar(p){
   const id=p.characterId||selectedCharacter,record=characterModels.get(id);if(!record)return null;
   const model=cloneSkeleton(record.scene);model.scale.setScalar(.92);model.position.set(p.x,0,p.z);model.rotation.y=Math.PI;
-  if(p.id===localId)applyTone(model,p.tone||selectedTone);scene.add(model);
+  applyTone(model,p.tone||'#ffffff');scene.add(model);
   const mixer=new THREE.AnimationMixer(model);const idle=record.animations.find(a=>a.name.toLowerCase().includes('idle'))||record.animations[0];if(idle)mixer.clipAction(idle).play();
   const ring=new THREE.Mesh(new THREE.CircleGeometry(.56,28),new THREE.MeshBasicMaterial({color:p.color||'#f3a94b',transparent:true,opacity:.8,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.035;model.add(ring);
   model.userData.characterId=id;model.userData.animations=record.animations;avatars.set(p.id,model);mixers.set(p.id,mixer);return model;
