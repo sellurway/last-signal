@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import Peer from 'peerjs';
 
@@ -32,7 +33,7 @@ const OUTFIT_TONES=['#ffffff','#ffd0b7','#d2e5ff','#d8f0d5','#f3d5ff','#ffe9a8']
 const characterModels=new Map(),characterLoads=new Map();
 let selectedCharacter=localStorage.getItem('lastGuestCharacter')||'female-a',selectedTone=localStorage.getItem('lastGuestTone')||'#ffffff',previewModel=null,previewMixer=null,previewYaw=0;
 
-let renderer,scene,camera,clock3d,characterTemplate,characterAnimations=[];
+let renderer,scene,camera,clock3d;
 let localId='local-player', localName='Guest', isHost=false, isSolo=false, peer=null, hostConnection=null;
 let connections=new Map(), players=new Map(), phase='menu', phaseEnds=0, phaseRemaining=DAY_SECONDS;
 let gameStarted=false, selectedTask=null, taskHold=0, taskDone=false, meetingReason='', voteEnds=0, voteTally=new Map(), usedEmergency=new Set();
@@ -148,7 +149,7 @@ async function loadCharacter(characterId=selectedCharacter){
   if(characterModels.has(characterId))return characterModels.get(characterId);
   if(characterLoads.has(characterId))return characterLoads.get(characterId);
   const entry=CHARACTER_CATALOG.find(c=>c.id===characterId)||CHARACTER_CATALOG[0];
-  const promise=(async()=>{const gltf=await new GLTFLoader().loadAsync(entry.url);const record={scene:gltf.scene,animations:gltf.animations||[]};record.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});characterModels.set(characterId,record);for(const p of players.values())if((p.characterId||selectedCharacter)===characterId&&!avatars.has(p.id))createAvatar(p);return record;})().catch(err=>{console.error('Character model failed',entry.url,err);throw err;}).finally(()=>characterLoads.delete(characterId));
+  const promise=(async()=>{const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);const gltf=await loader.loadAsync(entry.url);const record={scene:gltf.scene,animations:gltf.animations||[]};record.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});characterModels.set(characterId,record);for(const p of players.values())if((p.characterId||selectedCharacter)===characterId&&!avatars.has(p.id))createAvatar(p);return record;})().catch(err=>{console.error('Character model failed',entry.url,err);throw err;}).finally(()=>characterLoads.delete(characterId));
   characterLoads.set(characterId,promise);return promise;
 }
 async function preloadCharacters(){try{await loadCharacter(selectedCharacter);}catch(err){ui.homeStatus.textContent='Character models failed to load. Please refresh and try again.';}}
@@ -159,8 +160,8 @@ async function showPreviewCharacter(){
 }
 function renderCharacterChoices(){$('characterGrid').innerHTML=CHARACTER_CATALOG.map(c=>'<button class="character-choice '+(c.id===selectedCharacter?'active':'')+'" data-character="'+c.id+'"><span class="choice-icon">'+c.icon+'</span>'+c.name+'</button>').join('');$('characterGrid').querySelectorAll('[data-character]').forEach(b=>b.addEventListener('click',async()=>{selectedCharacter=b.dataset.character;renderCharacterChoices();await showPreviewCharacter();}));}
 function renderToneChoices(){$('colorRow').innerHTML=OUTFIT_TONES.map(t=>'<button class="color-swatch '+(t===selectedTone?'active':'')+'" data-tone="'+t+'" style="background:'+t+'"></button>').join('');$('colorRow').querySelectorAll('[data-tone]').forEach(b=>b.addEventListener('click',async()=>{selectedTone=b.dataset.tone;renderToneChoices();await showPreviewCharacter();}));}
-async function openCustomize(){showOnly(null);ui.customize.classList.remove('hidden');$('customizePlayerName').value=ui.name.value||localName||'Guest';renderCharacterChoices();renderToneChoices();await showPreviewCharacter();}
-function closeCustomize(){if(previewModel)scene.remove(previewModel);previewModel=null;previewMixer=null;ui.customize.classList.add('hidden');showOnly('home');}
+async function openCustomize(){showOnly(null);ui.customize.classList.remove('hidden');$('customizePlayerName').value=ui.name.value||localName||'Guest';$('customizeStage').appendChild(renderer.domElement);resizeRenderer();renderCharacterChoices();renderToneChoices();await showPreviewCharacter();}
+function closeCustomize(){if(previewModel)scene.remove(previewModel);previewModel=null;previewMixer=null;$('game').appendChild(renderer.domElement);ui.customize.classList.add('hidden');showOnly('home');resizeRenderer();}
 function saveCustomize(){localStorage.setItem('lastGuestCharacter',selectedCharacter);localStorage.setItem('lastGuestTone',selectedTone);ui.name.value=$('customizePlayerName').value.trim().slice(0,16)||'Guest';localStorage.setItem('lastGuestName',ui.name.value);closeCustomize();}
 function createAvatar(p){
   const id=p.characterId||selectedCharacter,record=characterModels.get(id);if(!record)return null;
@@ -472,7 +473,8 @@ function animate(){
   for(const t of TASKS){if(t.marker){const pulse=1+Math.sin(performance.now()*.003+t.x)*.08;t.marker.scale.setScalar(pulse);}}
   updateHud();renderer.render(scene,camera);
 }
-function onResize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));}
+function resizeRenderer(){if(!renderer)return;const host=renderer.domElement.parentElement||$('game');const w=Math.max(1,host.clientWidth||innerWidth),h=Math.max(1,host.clientHeight||innerHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(devicePixelRatio,2));}
+function onResize(){resizeRenderer();}
 
 $('soloBtn').addEventListener('click',async()=>{try{await loadCharacter(selectedCharacter);startSolo();}catch(e){setStatus('Character model failed to load. Try another character.');}});
 $('createBtn').addEventListener('click',()=>{createPrivateRoom();});
