@@ -12,7 +12,7 @@ const ui = {
   emergency:$('emergencyBtn'), blackout:$('blackout'), meeting:$('meeting'), voteGrid:$('voteGrid'), meetingTitle:$('meetingTitle'), meetingReason:$('meetingReason'),
   voteTimer:$('voteTimer'), announcement:$('announcement'), announceName:$('announceName'), announceText:$('announceText'),
   taskModal:$('taskModal'), taskHeading:$('taskHeading'), taskDescription:$('taskDescription'), taskProgress:$('taskProgress'),
-  end:$('endScreen'), roleToast:$('roleToast'), hint:$('hint'), skipVote:$('skipVote')
+  end:$('endScreen'), roleToast:$('roleToast'), hint:$('hint'), skipVote:$('skipVote'), settings:$('settings')
 };
 
 const TASKS = [
@@ -55,7 +55,10 @@ let localId='local-player', localName='Guest', isHost=false, isSolo=false, peer=
 let connections=new Map(), players=new Map(), phase='menu', phaseEnds=0, phaseRemaining=DAY_SECONDS;
 let gameStarted=false, selectedTask=null, taskHold=0, taskDone=false, meetingReason='', voteEnds=0, voteTally=new Map(), usedEmergency=new Set();
 let localRole='guest', localAlive=true, killerPartner='', killerPicks=new Map(), lastStateAt=0, frame=0;
-const keys={w:false,a:false,s:false,d:false,shift:false};
+const controlDefaults={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',interact:'e'};
+let controls={...controlDefaults,...JSON.parse(localStorage.getItem('lastGuestControls')||'{}')};
+const keys={up:false,down:false,left:false,right:false};
+let waitingForControl=null;
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
 const avatars=new Map(), botTargets=new Map(), mixers=new Map();
 const moveVec=new THREE.Vector3(), desiredCamera=new THREE.Vector3();
@@ -298,21 +301,24 @@ function showRole(){
   ui.roleToast.classList.remove('hidden');ui.roleToast.classList.toggle('killer',killer);
   setTimeout(()=>ui.roleToast.classList.add('hidden'),5200);
 }
+function renderSettings(){const rows=[['up','MOVE UP'],['down','MOVE DOWN'],['left','MOVE LEFT'],['right','MOVE RIGHT'],['interact','INTERACT']];$('controlRows').innerHTML=rows.map(([id,label])=>'<div class="control-row"><span>'+label+'</span><button data-bind="'+id+'">'+(waitingForControl===id?'PRESS A KEY':controls[id])+'</button></div>').join('');$('controlRows').querySelectorAll('[data-bind]').forEach(b=>b.addEventListener('click',()=>{waitingForControl=b.dataset.bind;renderSettings();}));}
+function openSettings(){ui.settings.classList.remove('hidden');renderSettings();}
+function closeSettings(){ui.settings.classList.add('hidden');waitingForControl=null;}
 function renderTasks(){
   const p=players.get(localId);localTasks=p?.tasks||localTasks;
   ui.taskList.innerHTML=localTasks.map(id=>{const t=TASKS.find(x=>x.id===id);const done=p?.completed?.includes(id);return'<div class="task-line '+(done?'done':'')+'"><span>'+(done?'✓':'○')+'</span>'+t.name+'</div>';}).join('');
 }
-function openTask(t){
-  if(phase!=='day'||!localAlive)return;
-  selectedTask=t;taskDone=false;taskHold=0;ui.taskHeading.textContent=t.name;ui.taskDescription.textContent=t.description;ui.taskProgress.style.width='0%';ui.taskModal.classList.remove('hidden');
+let activeMini=null;
+function openTask(t){if(phase!=='day'||!localAlive)return;selectedTask=t;taskDone=false;ui.taskHeading.textContent=t.name;ui.taskDescription.textContent=t.description;ui.taskProgress.style.width='0%';ui.taskModal.classList.remove('hidden');startMiniGame(t);}
+function miniFinish(){if(taskDone)return;taskDone=true;const p=players.get(localId);if(isHost){if(p&&!p.completed.includes(selectedTask.id))p.completed.push(selectedTask.id);renderTasks();}else hostConnection?.send({type:'task',task:selectedTask.id});ui.taskHeading.textContent='TASK COMPLETE!';ui.taskDescription.textContent='Great work. Back to the mansion.';ui.taskProgress.style.width='100%';$('miniGameArea').innerHTML='<div class="mini-success">✓ COMPLETED</div>';setTimeout(()=>ui.taskModal.classList.add('hidden'),850);}
+function startMiniGame(t){
+ const area=$('miniGameArea'),type=['memory','wires','code','sort'][Math.floor(Math.random()*4)];activeMini={type,step:0};
+ if(type==='memory'){const symbols=['●','◆','★','▲'],seq=Array.from({length:4},()=>Math.floor(Math.random()*4));area.innerHTML='<p class="mini-instruction">MEMORISE THE LIGHTS, THEN REPEAT THE SEQUENCE.</p><div class="memory-grid">'+symbols.map((v,i)=>'<button class="memory-tile" data-mem="'+i+'" disabled>'+v+'</button>').join('')+'</div><p id="miniStatus">WATCH THE PATTERN...</p>';let idx=0;const show=()=>{const b=area.querySelector('[data-mem="'+seq[idx]+'"]');b.classList.add('lit');setTimeout(()=>{b.classList.remove('lit');idx++;if(idx<seq.length)setTimeout(show,250);else{area.querySelectorAll('[data-mem]').forEach(x=>x.disabled=false);$('miniStatus').textContent='YOUR TURN — REPEAT IT';}},500);};setTimeout(show,350);area.querySelectorAll('[data-mem]').forEach(b=>b.addEventListener('click',()=>{if(Number(b.dataset.mem)!==seq[activeMini.step]){activeMini.step=0;$('miniStatus').textContent='WRONG ORDER — TRY AGAIN';return;}activeMini.step++;if(activeMini.step===4)miniFinish();else $('miniStatus').textContent='CORRECT · '+activeMini.step+'/4';}));}
+ else if(type==='wires'){const colors=['red','blue','yellow','green'],order=[...colors].sort(()=>Math.random()-.5);area.innerHTML='<p class="mini-instruction">CONNECT EACH CABLE TO ITS MATCHING SOCKET.</p><div class="wire-grid">'+colors.map(c=>'<button class="wire-button '+c+'" data-wire="'+c+'">'+c.toUpperCase()+'</button>').join('')+'</div><div class="wire-targets">'+order.map((c,i)=>'<button class="wire-slot" data-slot="'+i+'">SOCKET '+(i+1)+'</button>').join('')+'</div><p id="miniStatus">SELECT A CABLE, THEN ITS SOCKET.</p>';let chosen=null;area.querySelectorAll('[data-wire]').forEach(b=>b.addEventListener('click',()=>{chosen=b.dataset.wire;area.querySelectorAll('[data-wire]').forEach(x=>x.classList.toggle('selected',x===b));}));area.querySelectorAll('[data-slot]').forEach(b=>b.addEventListener('click',()=>{if(!chosen)return;const slot=Number(b.dataset.slot);if(order[slot]!==chosen){$('miniStatus').textContent='NOT A MATCH — TRY AGAIN';return;}b.textContent='✓ '+chosen.toUpperCase();b.disabled=true;area.querySelector('[data-wire="'+chosen+'"]').disabled=true;chosen=null;if(area.querySelectorAll('[data-slot]:disabled').length===4)miniFinish();}));}
+ else if(type==='code'){const target=Array.from({length:3},()=>Math.floor(Math.random()*9)+1);area.innerHTML='<p class="mini-instruction">CRACK THE THREE-DIGIT SAFE CODE.</p><div class="code-row">'+[0,1,2].map(i=>'<input class="code-digit" data-digit="'+i+'" inputmode="numeric" maxlength="1" placeholder="?">').join('')+'</div><p id="miniStatus">ENTER THE 3 DIGITS AND CHECK.</p><button id="checkMini" class="primary">UNLOCK</button>';area.querySelector('#checkMini').addEventListener('click',()=>{const guess=[...area.querySelectorAll('[data-digit]')].map(x=>Number(x.value));if(guess.every((n,i)=>n===target[i]))miniFinish();else $('miniStatus').textContent='Wrong combination. Try again.';});}
+ else{const correct=['A','B','C','D'],shuffled=[...correct].sort(()=>Math.random()-.5);area.innerHTML='<p class="mini-instruction">SORT THE BOOKS IN ORDER: A → B → C → D.</p><div class="sort-grid">'+shuffled.map(c=>'<button class="sort-book" data-book="'+c+'">'+c+'</button>').join('')+'</div><p id="miniStatus">CLICK THE BOOKS IN ORDER.</p>';let n=0;area.querySelectorAll('[data-book]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.book!==correct[n]){$('miniStatus').textContent='WRONG BOOK — START AGAIN';n=0;area.querySelectorAll('[data-book]').forEach(x=>{x.disabled=false;x.classList.remove('picked');});return;}b.disabled=true;b.classList.add('picked');n++;$('miniStatus').textContent='SORTED · '+n+'/4';if(n===4)miniFinish();}));}
 }
-function completeTask(){
-  if(!selectedTask||taskDone)return;
-  taskDone=true;const p=players.get(localId);
-  if(isHost){if(p&&!p.completed.includes(selectedTask.id))p.completed.push(selectedTask.id);renderTasks();}else hostConnection?.send({type:'task',task:selectedTask.id});
-  ui.taskHeading.textContent='NICE WORK!';ui.taskDescription.textContent='Task completed. Back to the party.';ui.taskProgress.style.width='100%';
-  setTimeout(()=>ui.taskModal.classList.add('hidden'),900);
-}
+function completeTask(){miniFinish();}
 function interact(){
   if(phase!=='day'||!localAlive)return;
   const p=players.get(localId);if(!p)return;
@@ -476,7 +482,7 @@ function canOccupy(x,z){if(x<worldBounds.minX||x>worldBounds.maxX||z<worldBounds
 function moveWithCollision(p,dx,dz){const nx=p.x+dx,nz=p.z+dz;if(canOccupy(nx,nz)){p.x=nx;p.z=nz;return;}if(canOccupy(nx,p.z))p.x=nx;if(canOccupy(p.x,nz))p.z=nz;}
 function updateLocalMovement(dt){
   const p=players.get(localId);if(!p||!p.alive||!gameStarted||phase==='meeting'||phase==='night'||phase==='announcement')return;
-  let x=(keys.d?1:0)-(keys.a?1:0),z=(keys.s?1:0)-(keys.w?1:0);
+  let x=(keys.right?1:0)-(keys.left?1:0),z=(keys.down?1:0)-(keys.up?1:0);
   const mobile=window.mobileInput||{x:0,z:0};x+=mobile.x;z+=mobile.z;
   const len=Math.hypot(x,z);if(len>1){x/=len;z/=len;}
   p.moveX=x;p.moveZ=z;moveWithCollision(p,x*dt*4.1,z*dt*4.1);
@@ -522,8 +528,10 @@ $('doTask').addEventListener('click',completeTask);
 $('playAgain').addEventListener('click',()=>location.reload());
 $('backHome').addEventListener('click',()=>location.reload());
 $('mobileUse').addEventListener('click',interact);
-window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k in keys)keys[k]=true;if(k==='e')interact();if(k==='escape'){ui.taskModal.classList.add('hidden');}});
-window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k in keys)keys[k]=false;});
+$('openSettings').addEventListener('click',openSettings);$('openSettingsHome').addEventListener('click',openSettings);$('closeSettings').addEventListener('click',closeSettings);$('resetControls').addEventListener('click',()=>{controls={...controlDefaults};localStorage.setItem('lastGuestControls',JSON.stringify(controls));waitingForControl=null;renderSettings();});
+function keyMatches(e,action){return e.key.toLowerCase()===String(controls[action]).toLowerCase()||e.code===controls[action];}
+window.addEventListener('keydown',e=>{if(waitingForControl){if(e.key==='Escape'){waitingForControl=null;renderSettings();return;}controls[waitingForControl]=e.key;localStorage.setItem('lastGuestControls',JSON.stringify(controls));waitingForControl=null;renderSettings();e.preventDefault();return;}for(const a of ['up','down','left','right'])if(keyMatches(e,a)){keys[a]=true;e.preventDefault();}if(keyMatches(e,'interact'))interact();if(e.key==='Escape'){ui.taskModal.classList.add('hidden');}});
+window.addEventListener('keyup',e=>{for(const a of ['up','down','left','right'])if(keyMatches(e,a))keys[a]=false;});
 document.querySelectorAll('[data-key]').forEach(b=>{
   const key=b.dataset.key;
   const down=e=>{e.preventDefault();keys[key]=true;};const up=e=>{e.preventDefault();keys[key]=false;};
