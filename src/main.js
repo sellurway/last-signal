@@ -204,7 +204,7 @@ function createFallbackAvatar(p){
   for(const x of [-.085,.085]){part(new THREE.SphereGeometry(.028,8,8),material('#29232a'),x,1.69,.245);part(new THREE.SphereGeometry(.012,8,8),material('#ffffff'),x-.008,1.7,.267);}
   part(new THREE.BoxGeometry(.09,.025,.025),material('#8d4d4b'),0,1.58,.255);
   for(const x of [-.13,.13]){const leg=part(new THREE.CapsuleGeometry(.095,.42,4,8),pants,x,.43,0);leg.rotation.z=x*.35;part(new THREE.BoxGeometry(.18,.13,.32),shoe,x,.12,.07);}
-  for(const x of [-.36,.36]){const arm=part(new THREE.CapsuleGeometry(.085,.38,4,8),shirt,x,1.03,0);arm.rotation.z=x>0?-.18:.18;}
+  const arms=[];for(const x of [-.36,.36]){const arm=part(new THREE.CapsuleGeometry(.085,.38,4,8),shirt,x,1.03,0);arm.rotation.z=x>0?-.18:.18;arms.push(arm);}group.userData.arms=arms;
   group.position.set(p.x,0,p.z);group.rotation.y=Math.PI;
   group.userData.characterId=p.characterId||selectedCharacter;group.userData.isFallback=true;group.userData.motion='idle';
   const ring=new THREE.Mesh(new THREE.CircleGeometry(.56,28),new THREE.MeshBasicMaterial({color:p.color||'#f3a94b',transparent:true,opacity:.8,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.035;group.add(ring);
@@ -233,7 +233,7 @@ function updateAvatar(p,dt){
   if(moving)model.rotation.y=Math.atan2(p.moveX,p.moveZ);
   const mixer=mixers.get(p.id),clips=model.userData.animations||[];
   if(mixer){const wanted=moving?'walk':'idle';if(model.userData.motion!==wanted){const clip=moving?(clips.find(a=>a.name.toLowerCase().includes('walk'))||clips.find(a=>a.name.toLowerCase().includes('run'))):(clips.find(a=>a.name.toLowerCase().includes('idle'))||clips[0]);if(clip){mixer.stopAllAction();mixer.clipAction(clip).play();model.userData.motion=wanted;}}mixer.update(dt);}
-  else if(model.userData.isFallback){const swing=moving?Math.sin(performance.now()*.012)*.12:0;model.children.forEach((child,i)=>{if(child.geometry?.type==='CapsuleGeometry'&&i>=5&&i<=6)child.rotation.z=(i===5?1:-1)*swing;});}
+  else if(model.userData.isFallback){const swing=moving?Math.sin(performance.now()*.012)*.32:0;(model.userData.arms||[]).forEach((arm,i)=>{arm.rotation.z=(i===0?.18:-.18)+(i===0?1:-1)*swing;});}
   model.visible=p.alive;
 }
 function removeAvatar(id){const a=avatars.get(id);if(a){scene.remove(a);avatars.delete(id);}mixers.delete(id);}
