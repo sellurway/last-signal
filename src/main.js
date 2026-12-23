@@ -424,6 +424,7 @@ function updateBots(dt){
 }
 function hostTick(dt){
   if(!isHost||!gameStarted)return;
+  for(const p of players.values()){if(!p.isLocal&&!p.bot&&p.alive){p.x=clamp(p.x+(p.moveX||0)*dt*4.1,worldBounds.minX,worldBounds.maxX);p.z=clamp(p.z+(p.moveZ||0)*dt*4.1,worldBounds.minZ,worldBounds.maxZ);}}
   if(phase==='day'){
     phaseRemaining=Math.max(0,phaseRemaining-dt);if(phaseRemaining<=0)startNight();
   }else if(phase==='night'){
