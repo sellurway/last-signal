@@ -287,9 +287,9 @@ function startOnlineMatch(){
   for(const [id,c] of connections){const p=players.get(id);const partner=[...players.values()].find(q=>q.role==='killer'&&q.id!==id);c.send({type:'start',role:p.role,tasks:p.tasks,partner:p.role==='killer'?(partner?.name||''):''});}
   showOnly(null);ui.hud.classList.remove('hidden');showRole();renderTasks();
 }
-function beginGame(){gameStarted=true;phase='day';phaseRemaining=DAY_SECONDS;phaseEnds=performance.now()+DAY_SECONDS*1000;voteTally.clear();killerPicks.clear();ui.phase.textContent='DAYTIME';}
+function beginGame(){gameStarted=true;phase='day';phaseRemaining=DAY_SECONDS;phaseEnds=performance.now()+DAY_SECONDS*1000;voteTally.clear();killerPicks.clear();ui.phase.textContent='DAYTIME';ui.hint.textContent=localRole==='killer'?'Blend in, complete tasks and stop the escape.':'Find 5 hidden keys, complete tasks and reach the front gate.';}
 function showRole(){
-  const killer=localRole==='killer';ui.roleToast.textContent=killer?('YOU ARE A KILLER. BLEND IN.'+(killerPartner?' YOUR PARTNER: '+killerPartner:'')):'YOU ARE A GUEST. FIND THE KILLERS.';
+  const killer=localRole==='killer';ui.roleToast.textContent=killer?('YOU ARE A KILLER. STOP THE ESCAPE.'+(killerPartner?' YOUR PARTNER: '+killerPartner:'')):'YOU ARE INNOCENT. FIND 5 KEYS AND ESCAPE.';
   ui.roleToast.classList.remove('hidden');ui.roleToast.classList.toggle('killer',killer);
   setTimeout(()=>ui.roleToast.classList.add('hidden'),5200);
 }
