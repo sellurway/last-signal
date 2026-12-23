@@ -66,7 +66,7 @@ const worldBounds={minX:-21.8,maxX:21.8,minZ:-19.8,maxZ:19.8};
 let lastSend=0, taskKeyDown=false, lastAnnouncement='', localTasks=[];
 const mats={};
 let ambient,mainLight,roomLights=[];
-const solidRects=[{x:-10,z:0,w:12,d:.8},{x:5.5,z:0,w:5,d:.8},{x:-4,z:-11.5,w:.8,d:7},{x:4,z:11.5,w:.8,d:7},{x:10,z:-7,w:9,d:.8},{x:-10,z:7,w:9,d:.8},{x:-8,z:-5,w:3.3,d:1.3},{x:8,z:-5,w:3.3,d:1.3},{x:-8,z:4,w:3.3,d:1.3},{x:-14,z:-10,w:2.7,d:.9},{x:-6,z:-10,w:2.7,d:.9},{x:7,z:-10,w:3,d:1},{x:11,z:-10,w:3,d:1},{x:9,z:-7,w:3.3,d:2.2},{x:7,z:2,w:5.2,d:2.4},{x:-12,z:10,w:4.2,d:2.7},{x:12,z:10,w:4.2,d:2.7},{x:2,z:-3,w:2.5,d:1.6},{x:-8,z:-2,w:2.7,d:.8},{x:0,z:10,w:1.1,d:1.1}];
+const solidRects=[{x:-10,z:0,w:12,d:.8},{x:5.5,z:0,w:5,d:.8},{x:-4,z:-11.5,w:.8,d:7},{x:4,z:11.5,w:.8,d:7},{x:10,z:-7,w:9,d:.8},{x:-10,z:7,w:9,d:.8},{x:-8,z:-5,w:3.3,d:1.3},{x:8,z:-5,w:3.3,d:1.3},{x:-8,z:4,w:3.3,d:1.3},{x:-14,z:-10,w:2.7,d:.9},{x:-6,z:-10,w:2.7,d:.9},{x:7,z:-10,w:3,d:1},{x:11,z:-10,w:3,d:1},{x:9,z:-7,w:3.3,d:2.2},{x:7,z:2,w:5.2,d:2.4},{x:-12,z:10,w:4.2,d:2.7},{x:12,z:10,w:4.2,d:2.7},{x:2,z:-3,w:2.5,d:1.6},{x:-8,z:-2,w:2.7,d:.8},{x:0,z:10,w:1.1,d:1.1},{x:0,z:13.8,w:3.9,d:.45},{x:0,z:14.6,w:3.8,d:.5}];
 const PLAYER_RADIUS=.48;
 
 function showOnly(which){
@@ -159,7 +159,7 @@ function buildMansion(){
   // Task stations.
   for(const t of TASKS){const g=new THREE.Group();g.position.set(t.x,.02,t.z);scene.add(g);cylinder(g,.5,.58,.16,0,.08,0,gold);cylinder(g,.06,.06,.8,0,.55,0,material('#725347'));sphere(g,.18,0,1,0,material('#f2c45c'));t.marker=g;}
   // Ambient room lamps.
-  for(const [x,z] of [[0,-5],[9,-8],[-10,-9],[-10,9],[10,9],[0,7]]){
+  for(const [x,z] of [[0,-5],[9,-8],[-10,-9],[-10,9],[10,9],[0,7],[-19,-13],[-19,0],[-19,13],[19,-13],[19,0],[19,13]]){
     const l=new THREE.PointLight('#ffe4b5',24,13,2);l.position.set(x,3.4,z);scene.add(l);roomLights.push(l);
   }
   // Main entrance doors.
@@ -527,7 +527,7 @@ $('backHome').addEventListener('click',()=>location.reload());
 $('mobileUse').addEventListener('click',interact);
 $('openSettings').addEventListener('click',openSettings);$('openSettingsHome').addEventListener('click',openSettings);$('closeSettings').addEventListener('click',closeSettings);$('resetControls').addEventListener('click',()=>{controls={...controlDefaults};localStorage.setItem('lastGuestControls',JSON.stringify(controls));waitingForControl=null;renderSettings();});
 function keyMatches(e,action){return e.key.toLowerCase()===String(controls[action]).toLowerCase()||e.code===controls[action];}
-window.addEventListener('keydown',e=>{if(waitingForControl){if(e.key==='Escape'){waitingForControl=null;renderSettings();return;}controls[waitingForControl]=e.key;localStorage.setItem('lastGuestControls',JSON.stringify(controls));waitingForControl=null;renderSettings();e.preventDefault();return;}for(const a of ['up','down','left','right'])if(keyMatches(e,a)){keys[a]=true;e.preventDefault();}if(keyMatches(e,'interact'))interact();if(e.key==='Escape'){ui.taskModal.classList.add('hidden');}});
+window.addEventListener('keydown',e=>{if(waitingForControl){if(e.key==='Escape'){waitingForControl=null;renderSettings();return;}controls[waitingForControl]=e.key;localStorage.setItem('lastGuestControls',JSON.stringify(controls));waitingForControl=null;renderSettings();e.preventDefault();return;}for(const a of ['up','down','left','right'])if(keyMatches(e,a)){keys[a]=true;e.preventDefault();}if(keyMatches(e,'interact'))interact();if(e.key==='Escape'){ui.taskModal.classList.add('hidden');closeSettings();}});
 window.addEventListener('keyup',e=>{for(const a of ['up','down','left','right'])if(keyMatches(e,a))keys[a]=false;});
 document.querySelectorAll('[data-key]').forEach(b=>{
   const key=b.dataset.key;
