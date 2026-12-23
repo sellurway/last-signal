@@ -30,12 +30,17 @@ const TASKS = [
   {id:'plants',name:'Prune the topiary',room:'Garden',x:14,z:10,description:'Trim the overgrown garden plants.'},
   {id:'records',name:'Sort the vinyl records',room:'Music Room',x:-2,z:-5,description:'Sort the records into the right order.'},
   {id:'candles',name:'Replace the candles',room:'Dining Room',x:7,z:4,description:'Replace the candles before the next dinner.'},
-  {id:'clock',name:'Wind the grandfather clock',room:'Entrance Hall',x:0,z:10,description:'Wind the clock and set the correct time.'}
+  {id:'clock',name:'Wind the grandfather clock',room:'Entrance Hall',x:0,z:10,description:'Wind the clock and set the correct time.'},
+  {id:'mail',name:'Sort the guest mail',room:'West Wing',x:-19,z:-13,description:'Sort invitations into the correct mail slots.'},
+  {id:'paint',name:'Restore the mural',room:'Art Gallery',x:19,z:-13,description:'Rebuild the missing sections of the mural.'},
+  {id:'tea',name:'Prepare the tea tray',room:'Tea Room',x:-19,z:13,description:'Prepare the tea service for the guests.'},
+  {id:'crystal',name:'Polish the chandelier',room:'Grand Hall',x:19,z:13,description:'Polish each crystal until it shines.'},
+  {id:'radio',name:'Tune the radio',room:'Study',x:-18,z:0,description:'Find the clear radio frequency.'},
+  {id:'chemistry',name:'Mix the cleaning solution',room:'Laboratory',x:18,z:0,description:'Combine the correct ingredients.'},
+  {id:'safe',name:'Unlock the wall safe',room:'Study',x:-19,z:4,description:'Crack the three-number combination.'},
+  {id:'flowers2',name:'Arrange the flower display',room:'Conservatory',x:19,z:-4,description:'Arrange the flowers by colour.'},
+  {id:'plates',name:'Set the banquet table',room:'Dining Hall',x:0,z:17,description:'Place the plates and cutlery in order.'}
 ];
-const KEY_SPOTS=[[-13,-5],[-5,-12],[12,-12],[13,5],[-12,11],[2,8],[7,-3],[-2,2],[14,-7],[-8,4],[5,12],[-14,1]];
-const KEYS_REQUIRED=5;
-const ESCAPE_POINT={x:0,z:12.1};
-let keyObjects=[];
 const MAX_PLAYERS = 10;
 const DAY_SECONDS = 300;
 const NIGHT_SECONDS = 30;
@@ -54,10 +59,12 @@ const keys={w:false,a:false,s:false,d:false,shift:false};
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
 const avatars=new Map(), botTargets=new Map(), mixers=new Map();
 const moveVec=new THREE.Vector3(), desiredCamera=new THREE.Vector3();
-const worldBounds={minX:-14,maxX:14,minZ:-12,maxZ:12};
+const worldBounds={minX:-21.8,maxX:21.8,minZ:-19.8,maxZ:19.8};
 let lastSend=0, taskKeyDown=false, lastAnnouncement='', localTasks=[];
 const mats={};
 let ambient,mainLight,roomLights=[];
+const solidRects=[{x:-10,z:0,w:12,d:.8},{x:5.5,z:0,w:5,d:.8},{x:-4,z:-11.5,w:.8,d:7},{x:4,z:11.5,w:.8,d:7},{x:10,z:-7,w:9,d:.8},{x:-10,z:7,w:9,d:.8}];
+const PLAYER_RADIUS=.48;
 
 function showOnly(which){
   ['home','lobby','endScreen'].forEach(id=>$(id).classList.add('hidden'));
@@ -72,12 +79,12 @@ function makeRenderer(){
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
   $('game').appendChild(renderer.domElement);
-  scene=new THREE.Scene(); scene.background=new THREE.Color('#b9c7d7'); scene.fog=new THREE.Fog('#b9c7d7',38,85);
-  camera=new THREE.PerspectiveCamera(43,innerWidth/innerHeight,.1,120);
+  scene=new THREE.Scene(); scene.background=new THREE.Color('#b9c7d7'); scene.fog=new THREE.Fog('#b9c7d7',55,125);
+  camera=new THREE.PerspectiveCamera(43,innerWidth/innerHeight,.1,180);
   clock3d=new THREE.Clock();
   ambient=new THREE.HemisphereLight('#fff5dd','#6c6a82',2.1); scene.add(ambient);
   mainLight=new THREE.DirectionalLight('#fff0cf',3.2); mainLight.position.set(-12,24,13); mainLight.castShadow=true;
-  mainLight.shadow.mapSize.set(2048,2048); mainLight.shadow.camera.left=-25;mainLight.shadow.camera.right=25;mainLight.shadow.camera.top=25;mainLight.shadow.camera.bottom=-25;scene.add(mainLight);
+  mainLight.shadow.mapSize.set(2048,2048); mainLight.shadow.camera.left=-32;mainLight.shadow.camera.right=32;mainLight.shadow.camera.top=32;mainLight.shadow.camera.bottom=-32;scene.add(mainLight);
   buildMansion();
   window.addEventListener('resize',onResize);
   renderer.domElement.addEventListener('pointerdown',onWorldClick);
@@ -100,14 +107,14 @@ function sphere(parent,r,x,y,z,mat){
 function buildMansion(){
   const wood=material('#8a583e'),darkWood=material('#4d3040'),wall=material('#f2dfc4'),wallPink=material('#e7c4bd'),trim=material('#fff0d9'),tile=material('#d8c6aa'),rug=material('#b86d71'),gold=material('#c99a48',.35,.55),leaf=material('#4d855c'),fabric=material('#6387a9'),cream=material('#f3d7a6');
   // Ground and timber floor.
-  box(scene,34,.5,30,0,-.3,0,wood);
-  for(let x=-15;x<=15;x+=1.5) box(scene,1.42,.025,29,x,-.035,0,material(x%3===0?'#a76f4e':'#996447'),{cast:false});
+  box(scene,46,.5,42,0,-.3,0,wood);
+  for(let x=-22;x<=22;x+=1.5) box(scene,1.42,.025,41,x,-.035,0,material(x%3===0?'#a76f4e':'#996447'),{cast:false});
   // Main mansion shell with openings between wings.
   const wallH=4.5;
-  box(scene,34,wallH,.5,0,wallH/2,-15,wall);
-  box(scene,34,wallH,.5,0,wallH/2,15,wall);
-  box(scene,.5,wallH,30,-17,wallH/2,0,wall);
-  box(scene,.5,wallH,30,17,wallH/2,0,wall);
+  box(scene,46,wallH,.5,0,wallH/2,-21,wall);
+  box(scene,46,wallH,.5,0,wallH/2,21,wall);
+  box(scene,.5,wallH,42,-23,wallH/2,0,wall);
+  box(scene,.5,wallH,42,23,wallH/2,0,wall);
   // Room partitions; door gaps intentionally left open.
   box(scene,12,wallH,.35,-10,wallH/2,0,wallPink);
   box(scene,5,wallH,.35,5.5,wallH/2,0,wallPink);
@@ -163,8 +170,7 @@ function buildMansion(){
   // Outer garden paths and a clearly marked escape gate.
   box(scene,5,.08,12,14,.02,0,material('#c9b78f'));for(let i=0;i<5;i++){cylinder(scene,.5,.5,.35,14,.2,-9+i*4,material('#bd8260'));}
   const gate=new THREE.Group();gate.position.set(0,0,13.8);scene.add(gate);box(gate,3.8,.22,.3,0,3.6,0,darkWood);for(const x of [-1.7,1.7]){box(gate,.22,3.8,.3,x,1.9,0,gold);sphere(gate,.16,x,3.9,0,cream);}box(gate,3.2,2.7,.16,0,1.45,.1,material('#557a62'));for(let x=-1.2;x<=1.2;x+=.4)box(gate,.07,2.7,.2,x,1.45,-.02,gold);
-  // Key pickups are individualised per guest, so every innocent can find five.
-  KEY_SPOTS.forEach(([x,z],index)=>{const g=new THREE.Group();g.position.set(x,.18,z);scene.add(g);const ring=new THREE.Mesh(new THREE.TorusGeometry(.19,.055,10,24),gold);ring.rotation.x=Math.PI/2;g.add(ring);const stem=box(g,.09,.5,.08,.22,.05,0,gold);stem.rotation.z=Math.PI/2;for(let j=0;j<2;j++)box(g,.07,.17,.08,.38+j*.12,-.08,0,gold);const glow=new THREE.PointLight('#ffd66d',1.8,2.8);glow.position.y=.35;g.add(glow);g.userData.keyIndex=index;keyObjects.push(g);});
+
 }
 async function loadCharacter(characterId=selectedCharacter){
   if(characterModels.has(characterId))return characterModels.get(characterId);
@@ -199,14 +205,14 @@ function updateAvatar(p,dt){
   model.position.x=THREE.MathUtils.damp(model.position.x,p.x,9,dt);
   model.position.z=THREE.MathUtils.damp(model.position.z,p.z,9,dt);
   if(model.userData.characterId!==(p.characterId||selectedCharacter)){removeAvatar(p.id);model=createAvatar(p);if(!model)return;}const moving=!!(p.moveX||p.moveZ);if(moving)model.rotation.y=Math.atan2(p.moveX,p.moveZ);const mixer=mixers.get(p.id),clips=model.userData.animations||[];if(mixer){const wanted=moving?'walk':'idle';if(model.userData.motion!==wanted){const clip=moving?(clips.find(a=>a.name.toLowerCase().includes('walk'))||clips.find(a=>a.name.toLowerCase().includes('run'))):(clips.find(a=>a.name.toLowerCase().includes('idle'))||clips[0]);if(clip){mixer.stopAllAction();mixer.clipAction(clip).play();model.userData.motion=wanted;}}mixer.update(dt);}
-  model.visible=p.alive&&!p.escaped;
+  model.visible=p.alive;
 }
 function removeAvatar(id){const a=avatars.get(id);if(a){scene.remove(a);avatars.delete(id);}mixers.delete(id);}
 function addPlayer(p){players.set(p.id,{...p});loadCharacter(p.characterId||selectedCharacter).catch(()=>{});}
 function createPlayer(id,name,isLocal=false,bot=false){
   const palette=['#ffb14f','#e97885','#77a7df','#78b991','#ba8ed1','#e2bd61','#65b8b9','#e18c54','#9c9cdd','#e7a1c7'];
   const index=players.size;
-  const p={id,name,keysFound:[],escaped:false,x:(Math.random()-.5)*15,z:(Math.random()-.5)*13,alive:true,role:'guest',isLocal,bot,color:palette[index%palette.length],colorHue:index*.07,characterId:isLocal?selectedCharacter:CHARACTER_CATALOG[(index+1)%CHARACTER_CATALOG.length].id,tone:isLocal?selectedTone:'#ffffff',moveX:0,moveZ:0,tasks:[],completed:[],emergencyUsed:false};
+  const p={id,name,x:(Math.random()-.5)*15,z:(Math.random()-.5)*13,alive:true,role:'guest',isLocal,bot,color:palette[index%palette.length],colorHue:index*.07,characterId:isLocal?selectedCharacter:CHARACTER_CATALOG[(index+1)%CHARACTER_CATALOG.length].id,tone:isLocal?selectedTone:'#ffffff',moveX:0,moveZ:0,tasks:[],completed:[],emergencyUsed:false};
   players.set(id,p);loadCharacter(p.characterId).catch(()=>{});return p;
 }
 function assignRoles(){
@@ -214,7 +220,7 @@ function assignRoles(){
   const shuffled=[...list].sort(()=>Math.random()-.5);
   shuffled.slice(0,2).forEach(p=>p.role='killer');
   shuffled.slice(2).forEach(p=>p.role='guest');
-  for(const p of list){p.tasks=[...TASKS].sort(()=>Math.random()-.5).slice(0,4).map(t=>t.id);p.completed=[];p.keysFound=[];p.escaped=false;p.emergencyUsed=false;}
+  for(const p of list){p.tasks=[...TASKS].sort(()=>Math.random()-.5).slice(0,8).map(t=>t.id);p.completed=[];p.emergencyUsed=false;}
   localRole=players.get(localId)?.role||'guest';
   const partners=list.filter(p=>p.role==='killer'&&p.id!==localId);killerPartner=partners[0]?.name||'';
 }
@@ -257,8 +263,7 @@ function handleHostMessage(from,data){
   if(data.type==='vote'&&phase==='meeting')voteTally.set(from,data.target||'skip');
   if(data.type==='call'&&phase==='day'){const caller=players.get(from);if(caller&&caller.alive&&!caller.emergencyUsed){caller.emergencyUsed=true;startMeeting(caller.name+' called an emergency meeting.',from);}}
   if(data.type==='task'&&phase==='day'){const p=players.get(from);if(p&&p.tasks.includes(data.task)&&!p.completed.includes(data.task))p.completed.push(data.task);}
-  if(data.type==='key'&&phase==='day')collectKey(players.get(from),data.index);
-  if(data.type==='escape'&&phase==='day')tryEscape(players.get(from));
+
 }
 function handleClientMessage(data){
   if(!data||typeof data!=='object')return;
@@ -270,7 +275,7 @@ function handleClientMessage(data){
   if(data.type==='announcement')showAnnouncement(data.name,data.text);
   if(data.type==='end')endGame(data.winner,data.message);
 }
-function publicPlayer(p){return{id:p.id,name:p.name,x:p.x,z:p.z,alive:p.alive,color:p.color,moveX:p.moveX,moveZ:p.moveZ,characterId:p.characterId||'female-a',tone:p.tone||'#ffffff',keysFound:p.keysFound||[],escaped:!!p.escaped,emergencyUsed:!!p.emergencyUsed,keysFound:p.keysFound||[],escaped:!!p.escaped};}
+function publicPlayer(p){return{id:p.id,name:p.name,x:p.x,z:p.z,alive:p.alive,color:p.color,moveX:p.moveX,moveZ:p.moveZ,characterId:p.characterId||'female-a',tone:p.tone||'#ffffff',emergencyUsed:!!p.emergencyUsed,keysFound:p.keysFound||[],escaped:!!p.escaped};}
 function broadcastLobby(){
   const list=[...players.values()].map(publicPlayer);
   for(const c of connections.values())c.send({type:'lobby',players:list,info:players.size+' / 10 guests in the mansion. Host can start with 4 or more.'});
@@ -287,9 +292,9 @@ function startOnlineMatch(){
   for(const [id,c] of connections){const p=players.get(id);const partner=[...players.values()].find(q=>q.role==='killer'&&q.id!==id);c.send({type:'start',role:p.role,tasks:p.tasks,partner:p.role==='killer'?(partner?.name||''):''});}
   showOnly(null);ui.hud.classList.remove('hidden');showRole();renderTasks();
 }
-function beginGame(){gameStarted=true;phase='day';phaseRemaining=DAY_SECONDS;phaseEnds=performance.now()+DAY_SECONDS*1000;voteTally.clear();killerPicks.clear();ui.phase.textContent='DAYTIME';ui.hint.textContent=localRole==='killer'?'Blend in, complete tasks and stop the escape.':'Find 5 hidden keys, complete tasks and reach the front gate.';}
+function beginGame(){gameStarted=true;phase='day';phaseRemaining=DAY_SECONDS;phaseEnds=performance.now()+DAY_SECONDS*1000;voteTally.clear();killerPicks.clear();ui.phase.textContent='DAYTIME';ui.hint.textContent=localRole==='killer'?'Blend in and complete your tasks.':'Complete your mansion mini-games and watch the others.';}
 function showRole(){
-  const killer=localRole==='killer';ui.roleToast.textContent=killer?('YOU ARE A KILLER. STOP THE ESCAPE.'+(killerPartner?' YOUR PARTNER: '+killerPartner:'')):'YOU ARE INNOCENT. FIND 5 KEYS AND ESCAPE.';
+  const killer=localRole==='killer';ui.roleToast.textContent=killer?('YOU ARE A KILLER. BLEND IN.'+(killerPartner?' YOUR PARTNER: '+killerPartner:'')):'YOU ARE INNOCENT. FIND 5 KEYS AND ESCAPE.';
   ui.roleToast.classList.remove('hidden');ui.roleToast.classList.toggle('killer',killer);
   setTimeout(()=>ui.roleToast.classList.add('hidden'),5200);
 }
@@ -319,9 +324,6 @@ function interact(){
   for(const t of TASKS){if(!p.tasks.includes(t.id)||p.completed.includes(t.id))continue;const d=Math.hypot(p.x-t.x,p.z-t.z);if(d<dist){nearest=t;dist=d;}}
   if(nearest)openTask(nearest);else if(p.keysFound.length>=KEYS_REQUIRED)ui.hint.textContent='You have all 5 keys! Reach the FRONT GATE and press E.';else ui.hint.textContent='Explore the mansion — find glowing keys and finish your chores.';
 }
-function nearestAvailableKey(p){let best=null,dist=1.7;for(const g of keyObjects){const i=g.userData.keyIndex;if((p.keysFound||[]).includes(i))continue;const d=Math.hypot(p.x-g.position.x,p.z-g.position.z);if(d<dist){best=i;dist=d;}}return best;}
-function collectKey(p,index){if(!p||!p.alive||p.role==='killer'||p.escaped||!Number.isInteger(index)||index<0||index>=KEY_SPOTS.length||(p.keysFound||[]).includes(index))return;const [x,z]=KEY_SPOTS[index];if(Math.hypot(p.x-x,p.z-z)>2.1)return;p.keysFound=[...(p.keysFound||[]),index];if(p.id===localId)ui.hint.textContent='KEY FOUND! '+p.keysFound.length+'/'+KEYS_REQUIRED+' — find the rest.';broadcastState();}
-function tryEscape(p){if(!p||!p.alive||p.role==='killer'||p.escaped||(p.keysFound||[]).length<KEYS_REQUIRED||Math.hypot(p.x-ESCAPE_POINT.x,p.z-ESCAPE_POINT.z)>3.2)return;p.escaped=true;p.alive=false;if(p.id===localId){localAlive=false;ui.hint.textContent='YOU ESCAPED THE MANSION!';}const escaped=[...players.values()].filter(q=>q.escaped&&q.role!=='killer').length;if(escaped>=5){finish('guests','Five innocent guests found all five keys and escaped the mansion! The killers lose.');return;}broadcastState();}
 function startNight(){
   phase='night';phaseRemaining=NIGHT_SECONDS;phaseEnds=performance.now()+NIGHT_SECONDS*1000;killerPicks.clear();
   ui.phase.textContent='NIGHT';ui.phaseDot.className='night';
@@ -442,7 +444,7 @@ function updateHud(){
   ui.phaseDot.className=phase==='night'?'night':'';
   ui.clock.textContent=formatTime(phaseRemaining);
   ui.alive.textContent=[...players.values()].filter(p=>p.alive).length;
-  const me=players.get(localId);const escapeHud=$('escapeProgress');if(escapeHud)escapeHud.textContent=localRole==='killer'?'STOP THE ESCAPE':(me?.keysFound?.length||0)+' / 5 KEYS';
+
   ui.emergency.disabled=phase!=='day'||!localAlive||!!players.get(localId)?.emergencyUsed;
   if(phase==='night'&&localRole!=='killer')ui.blackout.classList.remove('hidden');
 }
@@ -460,7 +462,7 @@ function updateBots(dt){
 }
 function hostTick(dt){
   if(!isHost||!gameStarted)return;
-  for(const p of players.values()){if(!p.isLocal&&!p.bot&&p.alive){p.x=clamp(p.x+(p.moveX||0)*dt*4.1,worldBounds.minX,worldBounds.maxX);p.z=clamp(p.z+(p.moveZ||0)*dt*4.1,worldBounds.minZ,worldBounds.maxZ);}}
+  for(const p of players.values()){if(!p.isLocal&&!p.bot&&p.alive){moveWithCollision(p,(p.moveX||0)*dt*4.1,(p.moveZ||0)*dt*4.1);}}
   if(phase==='day'){
     phaseRemaining=Math.max(0,phaseRemaining-dt);if(phaseRemaining<=0)startNight();
   }else if(phase==='night'){
@@ -468,17 +470,16 @@ function hostTick(dt){
   }else if(phase==='meeting'){
     phaseRemaining=Math.max(0,phaseRemaining-dt);if(phaseRemaining<=0)resolveVote(true);
   }
-  if(phase==='day'&&isSolo){
-    for(const p of players.values()){if(!p.bot||!p.alive||p.role==='killer')continue;const target=KEY_SPOTS.map(([x,z],i)=>({x,z,i})).filter(k=>!(p.keysFound||[]).includes(k.i)).sort((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)-Math.hypot(p.x-b.x,p.z-b.z))[0];if(target&&Math.hypot(p.x-target.x,p.z-target.z)<.9)collectKey(p,target.i);if(p.keysFound.length>=KEYS_REQUIRED){const dx=ESCAPE_POINT.x-p.x,dz=ESCAPE_POINT.z-p.z,len=Math.hypot(dx,dz)||1;p.moveX=dx/len;p.moveZ=dz/len;if(Math.hypot(dx,dz)<1.7)tryEscape(p);}}
-  }
   if(++frame%6===0)broadcastState();
 }
+function canOccupy(x,z){if(x<worldBounds.minX||x>worldBounds.maxX||z<worldBounds.minZ||z>worldBounds.maxZ)return false;for(const r of solidRects){const cx=clamp(x,r.x-r.w/2,r.x+r.w/2),cz=clamp(z,r.z-r.d/2,r.z+r.d/2);if(Math.hypot(x-cx,z-cz)<PLAYER_RADIUS)return false;}return true;}
+function moveWithCollision(p,dx,dz){const nx=p.x+dx,nz=p.z+dz;if(canOccupy(nx,nz)){p.x=nx;p.z=nz;return;}if(canOccupy(nx,p.z))p.x=nx;if(canOccupy(p.x,nz))p.z=nz;}
 function updateLocalMovement(dt){
   const p=players.get(localId);if(!p||!p.alive||!gameStarted||phase==='meeting'||phase==='night'||phase==='announcement')return;
   let x=(keys.d?1:0)-(keys.a?1:0),z=(keys.s?1:0)-(keys.w?1:0);
   const mobile=window.mobileInput||{x:0,z:0};x+=mobile.x;z+=mobile.z;
   const len=Math.hypot(x,z);if(len>1){x/=len;z/=len;}
-  p.moveX=x;p.moveZ=z;p.x=clamp(p.x+x*dt*4.1,worldBounds.minX,worldBounds.maxX);p.z=clamp(p.z+z*dt*4.1,worldBounds.minZ,worldBounds.maxZ);
+  p.moveX=x;p.moveZ=z;moveWithCollision(p,x*dt*4.1,z*dt*4.1);
   if(!isHost&&performance.now()-lastSend>65){hostConnection?.send({type:'move',x,z});lastSend=performance.now();}
 }
 function onWorldClick(event){
