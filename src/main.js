@@ -193,21 +193,47 @@ function renderToneChoices(){$('colorRow').innerHTML=OUTFIT_TONES.map(t=>'<butto
 async function openCustomize(){showOnly(null);ui.customize.classList.remove('hidden');$('customizePlayerName').value=ui.name.value||localName||'Guest';$('customizeStage').appendChild(renderer.domElement);resizeRenderer();renderCharacterChoices();renderToneChoices();await showPreviewCharacter();}
 function closeCustomize(){if(previewModel)scene.remove(previewModel);previewModel=null;previewMixer=null;$('game').appendChild(renderer.domElement);ui.customize.classList.add('hidden');showOnly('home');resizeRenderer();}
 function saveCustomize(){localStorage.setItem('lastGuestCharacter',selectedCharacter);localStorage.setItem('lastGuestTone',selectedTone);ui.name.value=$('customizePlayerName').value.trim().slice(0,16)||'Guest';localStorage.setItem('lastGuestName',ui.name.value);closeCustomize();}
+function createFallbackAvatar(p){
+  const group=new THREE.Group();
+  const palette=['#f3a45f','#df7d8d','#78a8d9','#75b88c','#b58bd2','#dfbd63','#5bb6b1','#e18c54','#9998d8','#d88fb8'];
+  const shirt=material(p.color||palette[0],.72),skin=material(['#f2c6a5','#d99e78','#f0c09a','#a96f50'][Math.abs((p.name||'G').charCodeAt(0))%4]),pants=material('#35445e'),shoe=material('#292c3b'),hair=material(['#49332e','#26242b','#8a5737','#d6b06a'][Math.abs((p.name||'G').charCodeAt(0))%4]);
+  const part=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;};
+  part(new THREE.CapsuleGeometry(.29,.48,5,10),shirt,0,1.02,0);
+  part(new THREE.SphereGeometry(.255,16,12),skin,0,1.68,.015);
+  part(new THREE.SphereGeometry(.27,14,10,0,Math.PI*2,0,Math.PI*.56),hair,0,1.78,-.025);
+  for(const x of [-.085,.085]){part(new THREE.SphereGeometry(.028,8,8),material('#29232a'),x,1.69,.245);part(new THREE.SphereGeometry(.012,8,8),material('#ffffff'),x-.008,1.7,.267);}
+  part(new THREE.BoxGeometry(.09,.025,.025),material('#8d4d4b'),0,1.58,.255);
+  for(const x of [-.13,.13]){const leg=part(new THREE.CapsuleGeometry(.095,.42,4,8),pants,x,.43,0);leg.rotation.z=x*.35;part(new THREE.BoxGeometry(.18,.13,.32),shoe,x,.12,.07);}
+  for(const x of [-.36,.36]){const arm=part(new THREE.CapsuleGeometry(.085,.38,4,8),shirt,x,1.03,0);arm.rotation.z=x>0?-.18:.18;}
+  group.position.set(p.x,0,p.z);group.rotation.y=Math.PI;
+  group.userData.characterId=p.characterId||selectedCharacter;group.userData.isFallback=true;group.userData.motion='idle';
+  const ring=new THREE.Mesh(new THREE.CircleGeometry(.56,28),new THREE.MeshBasicMaterial({color:p.color||'#f3a94b',transparent:true,opacity:.8,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.035;group.add(ring);
+  const labelCanvas=document.createElement('canvas');labelCanvas.width=256;labelCanvas.height=64;const ctx=labelCanvas.getContext('2d');ctx.fillStyle='rgba(44,35,61,.82)';ctx.beginPath();ctx.roundRect(8,8,240,48,18);ctx.fill();ctx.font='bold 25px Arial';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(String(p.name||'Guest').slice(0,16),128,40);
+  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(labelCanvas),transparent:true,depthWrite:false}));label.scale.set(1.45,.36,1);label.position.y=2.25;group.add(label);
+  scene.add(group);avatars.set(p.id,group);return group;
+}
 function createAvatar(p){
-  const id=p.characterId||selectedCharacter,record=characterModels.get(id);if(!record)return null;
+  const id=p.characterId||selectedCharacter,record=characterModels.get(id);
+  if(!record)return createFallbackAvatar(p);
   const model=cloneSkeleton(record.scene);model.scale.setScalar(.92);model.position.set(p.x,0,p.z);model.rotation.y=Math.PI;
   applyTone(model,p.tone||'#ffffff');scene.add(model);
   const mixer=new THREE.AnimationMixer(model);const idle=record.animations.find(a=>a.name.toLowerCase().includes('idle'))||record.animations[0];if(idle)mixer.clipAction(idle).play();
   const ring=new THREE.Mesh(new THREE.CircleGeometry(.56,28),new THREE.MeshBasicMaterial({color:p.color||'#f3a94b',transparent:true,opacity:.8,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.035;model.add(ring);
-  model.userData.characterId=id;model.userData.animations=record.animations;avatars.set(p.id,model);mixers.set(p.id,mixer);return model;
+  model.userData.characterId=id;model.userData.animations=record.animations;model.userData.isFallback=false;avatars.set(p.id,model);mixers.set(p.id,mixer);return model;
 }
 function updateAvatar(p,dt){
   let model=avatars.get(p.id);
   if(!model)model=createAvatar(p);
   if(!model)return;
+  const id=p.characterId||selectedCharacter;
+  if(model.userData.characterId!==id|| (model.userData.isFallback&&characterModels.has(id))){removeAvatar(p.id);model=createAvatar(p);if(!model)return;}
   model.position.x=THREE.MathUtils.damp(model.position.x,p.x,9,dt);
   model.position.z=THREE.MathUtils.damp(model.position.z,p.z,9,dt);
-  if(model.userData.characterId!==(p.characterId||selectedCharacter)){removeAvatar(p.id);model=createAvatar(p);if(!model)return;}const moving=!!(p.moveX||p.moveZ);if(moving)model.rotation.y=Math.atan2(p.moveX,p.moveZ);const mixer=mixers.get(p.id),clips=model.userData.animations||[];if(mixer){const wanted=moving?'walk':'idle';if(model.userData.motion!==wanted){const clip=moving?(clips.find(a=>a.name.toLowerCase().includes('walk'))||clips.find(a=>a.name.toLowerCase().includes('run'))):(clips.find(a=>a.name.toLowerCase().includes('idle'))||clips[0]);if(clip){mixer.stopAllAction();mixer.clipAction(clip).play();model.userData.motion=wanted;}}mixer.update(dt);}
+  const moving=!!(p.moveX||p.moveZ);
+  if(moving)model.rotation.y=Math.atan2(p.moveX,p.moveZ);
+  const mixer=mixers.get(p.id),clips=model.userData.animations||[];
+  if(mixer){const wanted=moving?'walk':'idle';if(model.userData.motion!==wanted){const clip=moving?(clips.find(a=>a.name.toLowerCase().includes('walk'))||clips.find(a=>a.name.toLowerCase().includes('run'))):(clips.find(a=>a.name.toLowerCase().includes('idle'))||clips[0]);if(clip){mixer.stopAllAction();mixer.clipAction(clip).play();model.userData.motion=wanted;}}mixer.update(dt);}
+  else if(model.userData.isFallback){const swing=moving?Math.sin(performance.now()*.012)*.12:0;model.children.forEach((child,i)=>{if(child.geometry?.type==='CapsuleGeometry'&&i>=5&&i<=6)child.rotation.z=(i===5?1:-1)*swing;});}
   model.visible=p.alive;
 }
 function removeAvatar(id){const a=avatars.get(id);if(a){scene.remove(a);avatars.delete(id);}mixers.delete(id);}
@@ -297,7 +323,7 @@ function startOnlineMatch(){
 }
 function beginGame(){gameStarted=true;phase='day';phaseRemaining=DAY_SECONDS;phaseEnds=performance.now()+DAY_SECONDS*1000;voteTally.clear();killerPicks.clear();ui.phase.textContent='DAYTIME';ui.hint.textContent=localRole==='killer'?'Blend in and complete your tasks.':'Complete your mansion mini-games and watch the others.';}
 function showRole(){
-  const killer=localRole==='killer';ui.roleToast.textContent=killer?('YOU ARE A KILLER. BLEND IN.'+(killerPartner?' YOUR PARTNER: '+killerPartner:'')):'YOU ARE INNOCENT. FIND 5 KEYS AND ESCAPE.';
+  const killer=localRole==='killer';ui.roleToast.textContent=killer?('YOU ARE A KILLER. BLEND IN.'+(killerPartner?' YOUR PARTNER: '+killerPartner:'')):'YOU ARE INNOCENT. COMPLETE YOUR MANSION TASKS.';
   ui.roleToast.classList.remove('hidden');ui.roleToast.classList.toggle('killer',killer);
   setTimeout(()=>ui.roleToast.classList.add('hidden'),5200);
 }
@@ -415,7 +441,7 @@ function resolveVote(force){
   else startNextDay();
   broadcastState();
 }
-function startNextDay(){phase='day';phaseRemaining=DAY_SECONDS;phaseEnds=performance.now()+DAY_SECONDS*1000;ui.phase.textContent='DAYTIME';ui.phaseDot.className='';killerPicks.clear();if(localAlive)ui.hint.textContent='WASD MOVE · E INTERACT';}
+function startNextDay(){phase='day';phaseRemaining=DAY_SECONDS;phaseEnds=performance.now()+DAY_SECONDS*1000;ui.phase.textContent='DAYTIME';ui.phaseDot.className='';killerPicks.clear();if(localAlive)ui.hint.textContent='ARROW KEYS MOVE · E INTERACT';}
 function finish(winner,message){
   phase='ended';gameStarted=false;ui.blackout.classList.add('hidden');ui.meeting.classList.add('hidden');
   ui.end.classList.remove('hidden');$('endTitle').textContent=winner==='guests'?'GUESTS WIN!':'KILLERS WIN!';$('endMessage').textContent=message;
