@@ -8,7 +8,7 @@ const ui = {
   home:$('home'), lobby:$('lobby'), hud:$('hud'), homeStatus:$('homeStatus'),
   name:$('playerName'), roomCode:$('roomCode'), lobbyCode:$('lobbyCode'), lobbyInfo:$('lobbyInfo'), roster:$('roster'),
   phase:$('phaseName'), phaseDot:$('phaseDot'), clock:$('clock'), alive:$('aliveCount'), taskList:$('taskList'),
-  emergency:$('emergencyBtn'), blackout:$('blackout'), meeting:$('meeting'), voteGrid:$('voteGrid'),
+  emergency:$('emergencyBtn'), blackout:$('blackout'), meeting:$('meeting'), voteGrid:$('voteGrid'), meetingTitle:$('meetingTitle'), meetingReason:$('meetingReason'),
   voteTimer:$('voteTimer'), announcement:$('announcement'), announceName:$('announceName'), announceText:$('announceText'),
   taskModal:$('taskModal'), taskHeading:$('taskHeading'), taskDescription:$('taskDescription'), taskProgress:$('taskProgress'),
   end:$('endScreen'), roleToast:$('roleToast'), hint:$('hint'), skipVote:$('skipVote')
@@ -171,8 +171,8 @@ function updateAvatar(p,dt){
   if(!model)return;
   model.position.x=THREE.MathUtils.damp(model.position.x,p.x,9,dt);
   model.position.z=THREE.MathUtils.damp(model.position.z,p.z,9,dt);
-  if(p.moveX||p.moveZ){model.rotation.y=Math.atan2(p.moveX,p.moveZ);const mixer=mixers.get(p.id);if(mixer&&characterAnimations.length>1){const walk=characterAnimations.find(a=>a.name.toLowerCase().includes('walking'))||characterAnimations.find(a=>a.name.toLowerCase().includes('running'));if(walk){mixer.stopAllAction();mixer.clipAction(walk).play();}}}
-  const mixer=mixers.get(p.id);if(mixer)mixer.update(dt);
+  const moving=!!(p.moveX||p.moveZ);if(moving){model.rotation.y=Math.atan2(p.moveX,p.moveZ);}
+  const mixer=mixers.get(p.id);if(mixer){const wanted=moving?'walk':'idle';if(model.userData.motion!==wanted){const clip=moving?(characterAnimations.find(a=>a.name.toLowerCase().includes('walking'))||characterAnimations.find(a=>a.name.toLowerCase().includes('running'))):(characterAnimations.find(a=>a.name.toLowerCase().includes('idle'))||characterAnimations[0]);if(clip){mixer.stopAllAction();mixer.clipAction(clip).play();model.userData.motion=wanted;}}mixer.update(dt);}
   model.visible=p.alive;
 }
 function removeAvatar(id){const a=avatars.get(id);if(a){scene.remove(a);avatars.delete(id);}mixers.delete(id);}
