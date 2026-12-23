@@ -22,8 +22,20 @@ const TASKS = [
   {id:'flowers',name:'Water the flowers',room:'Garden',x:10,z:9,description:'The garden is looking thirsty.'},
   {id:'music',name:'Fix the music',room:'Ballroom',x:0,z:-1,description:'Get the party playlist working again.'},
   {id:'laundry',name:'Collect the laundry',room:'Bedroom Wing',x:-10,z:9,description:'Gather the towels from the bedrooms.'},
-  {id:'cake',name:'Deliver the cake',room:'Dining Room',x:6,z:1,description:'Bring the cake to the dining table.'}
+  {id:'cake',name:'Deliver the cake',room:'Dining Room',x:6,z:1,description:'Bring the cake to the dining table.'},
+  {id:'piano',name:'Tune the grand piano',room:'Ballroom',x:2,z:-3,description:'Match the notes and bring the party music back.'},
+  {id:'fireplace',name:'Light the fireplace',room:'Lounge',x:-8,z:-2,description:'Stack the logs and get a warm fire going.'},
+  {id:'portraits',name:'Straighten the portraits',room:'Main Hall',x:0,z:-12,description:'Put the crooked family portraits back in place.'},
+  {id:'telescope',name:'Focus the telescope',room:'Observatory',x:13,z:-10,description:'Align the lens with the stars.'},
+  {id:'plants',name:'Prune the topiary',room:'Garden',x:14,z:10,description:'Trim the overgrown garden plants.'},
+  {id:'records',name:'Sort the vinyl records',room:'Music Room',x:-2,z:-5,description:'Sort the records into the right order.'},
+  {id:'candles',name:'Replace the candles',room:'Dining Room',x:7,z:4,description:'Replace the candles before the next dinner.'},
+  {id:'clock',name:'Wind the grandfather clock',room:'Entrance Hall',x:0,z:10,description:'Wind the clock and set the correct time.'}
 ];
+const KEY_SPOTS=[[-13,-5],[-5,-12],[12,-12],[13,5],[-12,11],[2,8],[7,-3],[-2,2],[14,-7],[-8,4],[5,12],[-14,1]];
+const KEYS_REQUIRED=5;
+const ESCAPE_POINT={x:0,z:12.1};
+let keyObjects=[];
 const MAX_PLAYERS = 10;
 const DAY_SECONDS = 300;
 const NIGHT_SECONDS = 30;
@@ -142,8 +154,17 @@ function buildMansion(){
   }
   // Main entrance doors.
   box(scene,3.6,3.7,.25,0,1.85,14.6,darkWood);for(const x of [-.7,.7])sphere(scene,.09,x,1.8,14.42,gold);
-  // Outer garden paths.
+  // Grand piano, fireplace, clock, telescope and detailed mansion dressing.
+  const piano=material('#25202b',.28,.25);box(scene,2.2,.9,1.3,2,.55,-3,piano);box(scene,2.15,.12,1.25,2,1.05,-3,gold);for(let i=0;i<12;i++)box(scene,.12,.08,.55,1.1+i*.16,1.14,-3,trim);
+  box(scene,2.5,1.7,.5,-8,.85,-2,darkWood);box(scene,2.2,1.2,.18,-8,1.15,-1.7,material('#d77b5f'));for(let i=0;i<3;i++)box(scene,.12,.7,.12,-8.7+i*.7,1.1,-1.55,gold);
+  cylinder(scene,.42,.42,2.4,0,1.2,10,darkWood,12);cylinder(scene,.3,.3,.08,0,2.3,10,gold,24);for(let a=0;a<12;a++){const ang=a*Math.PI/6;box(scene,.035,.035,.12,Math.sin(ang)*.24,2.32,10+Math.cos(ang)*.24,trim);}
+  cylinder(scene,.12,.2,2,13,1,-10,darkWood);cylinder(scene,.36,.36,.25,13,2,-10,gold);const telescope=cylinder(scene,.18,.28,1.5,13,2.75,-10,material('#536d85',.3,.5));telescope.rotation.x=Math.PI/3;
+  for(let i=0;i<7;i++){const x=-13+i*4.2;box(scene,.9,.12,.35,x,.35,-14.55,gold);}
+  // Outer garden paths and a clearly marked escape gate.
   box(scene,5,.08,12,14,.02,0,material('#c9b78f'));for(let i=0;i<5;i++){cylinder(scene,.5,.5,.35,14,.2,-9+i*4,material('#bd8260'));}
+  const gate=new THREE.Group();gate.position.set(0,0,13.8);scene.add(gate);box(gate,3.8,.22,.3,0,3.6,0,darkWood);for(const x of [-1.7,1.7]){box(gate,.22,3.8,.3,x,1.9,0,gold);sphere(gate,.16,x,3.9,0,cream);}box(gate,3.2,2.7,.16,0,1.45,.1,material('#557a62'));for(let x=-1.2;x<=1.2;x+=.4)box(gate,.07,2.7,.2,x,1.45,-.02,gold);
+  // Key pickups are individualised per guest, so every innocent can find five.
+  KEY_SPOTS.forEach(([x,z],index)=>{const g=new THREE.Group();g.position.set(x,.18,z);scene.add(g);const ring=new THREE.Mesh(new THREE.TorusGeometry(.19,.055,10,24),gold);ring.rotation.x=Math.PI/2;g.add(ring);const stem=box(g,.09,.5,.08,.22,.05,0,gold);stem.rotation.z=Math.PI/2;for(let j=0;j<2;j++)box(g,.07,.17,.08,.38+j*.12,-.08,0,gold);const glow=new THREE.PointLight('#ffd66d',1.8,2.8);glow.position.y=.35;g.add(glow);g.userData.keyIndex=index;keyObjects.push(g);});
 }
 async function loadCharacter(characterId=selectedCharacter){
   if(characterModels.has(characterId))return characterModels.get(characterId);
@@ -178,14 +199,14 @@ function updateAvatar(p,dt){
   model.position.x=THREE.MathUtils.damp(model.position.x,p.x,9,dt);
   model.position.z=THREE.MathUtils.damp(model.position.z,p.z,9,dt);
   if(model.userData.characterId!==(p.characterId||selectedCharacter)){removeAvatar(p.id);model=createAvatar(p);if(!model)return;}const moving=!!(p.moveX||p.moveZ);if(moving)model.rotation.y=Math.atan2(p.moveX,p.moveZ);const mixer=mixers.get(p.id),clips=model.userData.animations||[];if(mixer){const wanted=moving?'walk':'idle';if(model.userData.motion!==wanted){const clip=moving?(clips.find(a=>a.name.toLowerCase().includes('walk'))||clips.find(a=>a.name.toLowerCase().includes('run'))):(clips.find(a=>a.name.toLowerCase().includes('idle'))||clips[0]);if(clip){mixer.stopAllAction();mixer.clipAction(clip).play();model.userData.motion=wanted;}}mixer.update(dt);}
-  model.visible=p.alive;
+  model.visible=p.alive&&!p.escaped;
 }
 function removeAvatar(id){const a=avatars.get(id);if(a){scene.remove(a);avatars.delete(id);}mixers.delete(id);}
 function addPlayer(p){players.set(p.id,{...p});loadCharacter(p.characterId||selectedCharacter).catch(()=>{});}
 function createPlayer(id,name,isLocal=false,bot=false){
   const palette=['#ffb14f','#e97885','#77a7df','#78b991','#ba8ed1','#e2bd61','#65b8b9','#e18c54','#9c9cdd','#e7a1c7'];
   const index=players.size;
-  const p={id,name,x:(Math.random()-.5)*15,z:(Math.random()-.5)*13,alive:true,role:'guest',isLocal,bot,color:palette[index%palette.length],colorHue:index*.07,characterId:isLocal?selectedCharacter:CHARACTER_CATALOG[(index+1)%CHARACTER_CATALOG.length].id,tone:isLocal?selectedTone:'#ffffff',moveX:0,moveZ:0,tasks:[],completed:[],emergencyUsed:false};
+  const p={id,name,keysFound:[],escaped:false,x:(Math.random()-.5)*15,z:(Math.random()-.5)*13,alive:true,role:'guest',isLocal,bot,color:palette[index%palette.length],colorHue:index*.07,characterId:isLocal?selectedCharacter:CHARACTER_CATALOG[(index+1)%CHARACTER_CATALOG.length].id,tone:isLocal?selectedTone:'#ffffff',moveX:0,moveZ:0,tasks:[],completed:[],emergencyUsed:false};
   players.set(id,p);loadCharacter(p.characterId).catch(()=>{});return p;
 }
 function assignRoles(){
@@ -193,7 +214,7 @@ function assignRoles(){
   const shuffled=[...list].sort(()=>Math.random()-.5);
   shuffled.slice(0,2).forEach(p=>p.role='killer');
   shuffled.slice(2).forEach(p=>p.role='guest');
-  for(const p of list){p.tasks=TASKS.sort(()=>Math.random()-.5).slice(0,3).map(t=>t.id);p.completed=[];p.emergencyUsed=false;}
+  for(const p of list){p.tasks=[...TASKS].sort(()=>Math.random()-.5).slice(0,4).map(t=>t.id);p.completed=[];p.keysFound=[];p.escaped=false;p.emergencyUsed=false;}
   localRole=players.get(localId)?.role||'guest';
   const partners=list.filter(p=>p.role==='killer'&&p.id!==localId);killerPartner=partners[0]?.name||'';
 }
@@ -236,6 +257,8 @@ function handleHostMessage(from,data){
   if(data.type==='vote'&&phase==='meeting')voteTally.set(from,data.target||'skip');
   if(data.type==='call'&&phase==='day'){const caller=players.get(from);if(caller&&caller.alive&&!caller.emergencyUsed){caller.emergencyUsed=true;startMeeting(caller.name+' called an emergency meeting.',from);}}
   if(data.type==='task'&&phase==='day'){const p=players.get(from);if(p&&p.tasks.includes(data.task)&&!p.completed.includes(data.task))p.completed.push(data.task);}
+  if(data.type==='key'&&phase==='day')collectKey(players.get(from),data.index);
+  if(data.type==='escape'&&phase==='day')tryEscape(players.get(from));
 }
 function handleClientMessage(data){
   if(!data||typeof data!=='object')return;
@@ -247,7 +270,7 @@ function handleClientMessage(data){
   if(data.type==='announcement')showAnnouncement(data.name,data.text);
   if(data.type==='end')endGame(data.winner,data.message);
 }
-function publicPlayer(p){return{id:p.id,name:p.name,x:p.x,z:p.z,alive:p.alive,color:p.color,moveX:p.moveX,moveZ:p.moveZ,characterId:p.characterId||'female-a',tone:p.tone||'#ffffff',emergencyUsed:!!p.emergencyUsed};}
+function publicPlayer(p){return{id:p.id,name:p.name,x:p.x,z:p.z,alive:p.alive,color:p.color,moveX:p.moveX,moveZ:p.moveZ,characterId:p.characterId||'female-a',tone:p.tone||'#ffffff',keysFound:p.keysFound||[],escaped:!!p.escaped,emergencyUsed:!!p.emergencyUsed,keysFound:p.keysFound||[],escaped:!!p.escaped};}
 function broadcastLobby(){
   const list=[...players.values()].map(publicPlayer);
   for(const c of connections.values())c.send({type:'lobby',players:list,info:players.size+' / 10 guests in the mansion. Host can start with 4 or more.'});
@@ -288,10 +311,17 @@ function completeTask(){
 function interact(){
   if(phase!=='day'||!localAlive)return;
   const p=players.get(localId);if(!p)return;
+  if(p.escaped)return;
+  const keyIndex=nearestAvailableKey(p);
+  if(keyIndex!==null){if(isHost)collectKey(p,keyIndex);else hostConnection?.send({type:'key',index:keyIndex});return;}
+  if(p.keysFound.length>=KEYS_REQUIRED&&Math.hypot(p.x-ESCAPE_POINT.x,p.z-ESCAPE_POINT.z)<3){if(isHost)tryEscape(p);else hostConnection?.send({type:'escape'});return;}
   let nearest=null,dist=2.3;
   for(const t of TASKS){if(!p.tasks.includes(t.id)||p.completed.includes(t.id))continue;const d=Math.hypot(p.x-t.x,p.z-t.z);if(d<dist){nearest=t;dist=d;}}
-  if(nearest)openTask(nearest);else ui.hint.textContent='No task nearby — explore the mansion.';
+  if(nearest)openTask(nearest);else if(p.keysFound.length>=KEYS_REQUIRED)ui.hint.textContent='You have all 5 keys! Reach the FRONT GATE and press E.';else ui.hint.textContent='Explore the mansion — find glowing keys and finish your chores.';
 }
+function nearestAvailableKey(p){let best=null,dist=1.7;for(const g of keyObjects){const i=g.userData.keyIndex;if((p.keysFound||[]).includes(i))continue;const d=Math.hypot(p.x-g.position.x,p.z-g.position.z);if(d<dist){best=i;dist=d;}}return best;}
+function collectKey(p,index){if(!p||!p.alive||p.role==='killer'||p.escaped||!Number.isInteger(index)||index<0||index>=KEY_SPOTS.length||(p.keysFound||[]).includes(index))return;const [x,z]=KEY_SPOTS[index];if(Math.hypot(p.x-x,p.z-z)>2.1)return;p.keysFound=[...(p.keysFound||[]),index];if(p.id===localId)ui.hint.textContent='KEY FOUND! '+p.keysFound.length+'/'+KEYS_REQUIRED+' — find the rest.';broadcastState();}
+function tryEscape(p){if(!p||!p.alive||p.role==='killer'||p.escaped||(p.keysFound||[]).length<KEYS_REQUIRED||Math.hypot(p.x-ESCAPE_POINT.x,p.z-ESCAPE_POINT.z)>3.2)return;p.escaped=true;p.alive=false;if(p.id===localId){localAlive=false;ui.hint.textContent='YOU ESCAPED THE MANSION!';}const escaped=[...players.values()].filter(q=>q.escaped&&q.role!=='killer').length;if(escaped>=5){finish('guests','Five innocent guests found all five keys and escaped the mansion! The killers lose.');return;}broadcastState();}
 function startNight(){
   phase='night';phaseRemaining=NIGHT_SECONDS;phaseEnds=performance.now()+NIGHT_SECONDS*1000;killerPicks.clear();
   ui.phase.textContent='NIGHT';ui.phaseDot.className='night';
@@ -412,6 +442,7 @@ function updateHud(){
   ui.phaseDot.className=phase==='night'?'night':'';
   ui.clock.textContent=formatTime(phaseRemaining);
   ui.alive.textContent=[...players.values()].filter(p=>p.alive).length;
+  const me=players.get(localId);const escapeHud=$('escapeProgress');if(escapeHud)escapeHud.textContent=localRole==='killer'?'STOP THE ESCAPE':(me?.keysFound?.length||0)+' / 5 KEYS';
   ui.emergency.disabled=phase!=='day'||!localAlive||!!players.get(localId)?.emergencyUsed;
   if(phase==='night'&&localRole!=='killer')ui.blackout.classList.remove('hidden');
 }
@@ -438,7 +469,7 @@ function hostTick(dt){
     phaseRemaining=Math.max(0,phaseRemaining-dt);if(phaseRemaining<=0)resolveVote(true);
   }
   if(phase==='day'&&isSolo){
-    const p=players.get(localId);if(p&&p.role==='killer'){}
+    for(const p of players.values()){if(!p.bot||!p.alive||p.role==='killer')continue;const target=KEY_SPOTS.map(([x,z],i)=>({x,z,i})).filter(k=>!(p.keysFound||[]).includes(k.i)).sort((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)-Math.hypot(p.x-b.x,p.z-b.z))[0];if(target&&Math.hypot(p.x-target.x,p.z-target.z)<.9)collectKey(p,target.i);if(p.keysFound.length>=KEYS_REQUIRED){const dx=ESCAPE_POINT.x-p.x,dz=ESCAPE_POINT.z-p.z,len=Math.hypot(dx,dz)||1;p.moveX=dx/len;p.moveZ=dz/len;if(Math.hypot(dx,dz)<1.7)tryEscape(p);}}
   }
   if(++frame%6===0)broadcastState();
 }
